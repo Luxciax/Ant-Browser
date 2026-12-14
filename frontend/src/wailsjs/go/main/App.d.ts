@@ -252,6 +252,8 @@ export function BrowserExtensionSetDefaultInstall(arg1:string,arg2:boolean):Prom
 
 export function BrowserExtensionSetEnabled(arg1:string,arg2:boolean):Promise<browser.Extension>;
 
+export function BrowserFingerprintProfileImport():Promise<backend.FingerprintProfileImportResult>;
+
 export function BrowserGetAllTags():Promise<Array<string>>;
 
 export function BrowserGetCookies(arg1:string):Promise<Array<backend.CookieInfo>>;

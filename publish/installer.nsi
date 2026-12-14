@@ -289,7 +289,9 @@ Section "Ant Browser (required)" SecMain
 !endif
 !if /FileExists "${STAGINGDIR}\chrome\*"
   SetOutPath "$INSTDIR\chrome"
+  SetOverwrite off
   File /r "${STAGINGDIR}\chrome\*"
+  SetOverwrite on
   SetOutPath "$INSTDIR"
 !endif
   CreateDirectory "$INSTDIR\data"
@@ -335,10 +337,10 @@ Section "Uninstall"
 
   Delete /REBOOTOK "$INSTDIR\${PRODUCT_EXE}"
   Delete /REBOOTOK "$INSTDIR\${PRODUCT_ICON}"
-  Delete /REBOOTOK "$INSTDIR\proxies.yaml"
   Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
-  RMDir /r /REBOOTOK "$INSTDIR\bin"
-  RMDir /r /REBOOTOK "$INSTDIR\chrome"
+  Delete /REBOOTOK "$INSTDIR\bin\xray.exe"
+  Delete /REBOOTOK "$INSTDIR\bin\sing-box.exe"
+  RMDir /REBOOTOK "$INSTDIR\bin"
   Delete /REBOOTOK "$SMPROGRAMS\${PRODUCT_NAME}\${PRODUCT_NAME}.lnk"
   Delete /REBOOTOK "$SMPROGRAMS\${PRODUCT_NAME}\Uninstall.lnk"
   RMDir /REBOOTOK "$SMPROGRAMS\${PRODUCT_NAME}"

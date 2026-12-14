@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"ant-chrome/backend/internal/browser"
 	"ant-chrome/backend/internal/config"
 )
 
@@ -82,7 +83,13 @@ func configuredNetworkMode(profile *BrowserProfile, input browserStartInput) str
 		return "direct"
 	}
 	if input.hasTemporaryProxy() {
+		if browser.IsExplicitDirectRoute(input.TemporaryProxyID, input.TemporaryProxyConfig) {
+			return "direct"
+		}
 		return "temporary_proxy"
+	}
+	if profile != nil && browser.IsExplicitDirectRoute(profile.ProxyId, profile.ProxyConfig) {
+		return "direct"
 	}
 	if profile != nil && strings.TrimSpace(profile.ProxyId) != "" {
 		return "proxy_pool"

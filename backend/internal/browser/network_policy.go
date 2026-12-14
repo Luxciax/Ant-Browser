@@ -41,6 +41,14 @@ func NewSQLiteNetworkPolicyDAO(db *sql.DB) *SQLiteNetworkPolicyDAO {
 	return &SQLiteNetworkPolicyDAO{db: db}
 }
 
+// PreserveLegacyNetworkPolicy leaves existing flags in control for pre-1.9.9 imports.
+func PreserveLegacyNetworkPolicy(tx *sql.Tx, id string) error {
+	_, err := tx.Exec(`INSERT INTO browser_profile_network_policy
+ (profile_id,fail_closed,dns_mode,webrtc_mode,locale_link_mode,updated_at)
+ VALUES (?,0,'inherit','native','manual',CURRENT_TIMESTAMP) ON CONFLICT(profile_id) DO NOTHING`, id)
+	return err
+}
+
 func DefaultNetworkPolicy(profileID string) NetworkPolicy {
 	return NetworkPolicy{
 		ProfileID: strings.TrimSpace(profileID),

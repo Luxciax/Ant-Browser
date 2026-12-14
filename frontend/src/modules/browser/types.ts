@@ -65,6 +65,8 @@ export interface BrowserFingerprintRuntimeInfo {
   iframe?: BrowserFingerprintContextInfo
   sharedWorker?: BrowserFingerprintContextInfo
   serviceWorker?: { applicable: boolean; executed: boolean; error?: string }
+  availWidth: number
+  availHeight: number
   language: string
   languages: string[]
   timezone: string
@@ -94,6 +96,11 @@ export interface BrowserFingerprintRuntimeInfo {
 }
 
 export interface BrowserFingerprintExpectedInfo {
+  screenWidth?: string
+  screenHeight?: string
+  availWidth?: string
+  availHeight?: string
+  devicePixelRatio?: string
   language: string
   acceptLanguage: string
   timezone: string
@@ -138,6 +145,7 @@ export interface BrowserFingerprintCapabilityRow {
 }
 
 export interface BrowserFingerprintCapabilityReport {
+  fingerprintBackend?: string
   profileId: string
   coreId: string
   coreName: string
@@ -287,6 +295,7 @@ export interface ProxyCheckSettings {
 }
 
 export interface BrowserCore {
+  fingerprintBackend?: 'fingerprint-chromium' | 'clearcote' | 'generic-chromium' | ''
   coreId: string
   coreName: string
   corePath: string
@@ -294,6 +303,7 @@ export interface BrowserCore {
 }
 
 export interface BrowserCoreInput {
+  fingerprintBackend?: 'fingerprint-chromium' | 'clearcote' | 'generic-chromium' | '' | 'auto'
   coreId: string
   coreName: string
   corePath: string

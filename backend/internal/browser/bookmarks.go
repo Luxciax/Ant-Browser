@@ -34,7 +34,16 @@ func EnsureDefaultBookmarks(userDataDir string, bookmarks []config.BrowserBookma
 	// 尝试读取已有书签文件
 	var root map[string]interface{}
 	if data, err := os.ReadFile(bookmarksPath); err == nil {
-		_ = json.Unmarshal(data, &root)
+		if err := json.Unmarshal(data, &root); err != nil {
+			return fmt.Errorf("解析已有书签失败，保留原文件: %w", err)
+		}
+		roots, _ := root["roots"].(map[string]interface{})
+		bar, _ := roots["bookmark_bar"].(map[string]interface{})
+		if _, ok := bar["children"].([]interface{}); !ok {
+			return fmt.Errorf("书签栏格式未知，保留原文件")
+		}
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 
 	now := toChromiumTime(time.Now())

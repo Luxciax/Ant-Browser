@@ -3,6 +3,8 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -322,6 +324,7 @@ var migrations = []migration{
 			END`,
 		},
 	},
+	{version: 22, desc: "Reconcile fingerprint backends, environment identities and legacy network defaults"},
 	// ── 新版本在此追加，格式：
 	// {
 	//     version: 4,
@@ -391,33 +394,98 @@ func (db *DB) Migrate() error {
 		return fmt.Errorf("查询当前 schema 版本失败: %w", err)
 	}
 
-	// 按版本顺序执行未执行的迁移
+	latest := migrations[len(migrations)-1].version
+	if currentVersion >= latest {
+		return nil
+	}
+	// VACUUM INTO takes a consistent snapshot including committed WAL frames.
+	if currentVersion > 0 {
+		if err := db.backupBeforeMigration(currentVersion); err != nil {
+			return fmt.Errorf("迁移前备份失败，已停止升级: %w", err)
+		}
+	}
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	for _, m := range migrations {
 		if m.version <= currentVersion {
-			continue // 已执行，跳过
+			continue
 		}
-
-		// 每个版本在事务内执行，保证原子性
-		if err := db.applyMigration(m); err != nil {
+		if m.version == 22 {
+			if err := reconcileBrowserSchema(tx, currentVersion); err != nil {
+				return fmt.Errorf("修复浏览器数据库结构失败: %w", err)
+			}
+		}
+		if err := applyMigration(tx, m); err != nil {
 			return fmt.Errorf("迁移版本 %d (%s) 失败: %w", m.version, m.desc, err)
 		}
 	}
+	return tx.Commit()
+}
 
+func (db *DB) backupBeforeMigration(version int) error {
+	var path string
+	if err := db.conn.QueryRow("SELECT file FROM pragma_database_list WHERE name='main'").Scan(&path); err != nil {
+		return err
+	}
+	if path == "" {
+		return nil
+	} // in-memory database
+	file, err := os.CreateTemp(filepath.Dir(path), fmt.Sprintf("%s.pre-v%d-*.bak", filepath.Base(path), version))
+	if err != nil {
+		return err
+	}
+	if err = file.Close(); err != nil {
+		return err
+	}
+	if _, err = db.conn.Exec("VACUUM main INTO ?", file.Name()); err != nil {
+		_ = os.Remove(file.Name())
+		return err
+	}
 	return nil
 }
 
-// applyMigration 在事务内执行单个版本的所有语句，并记录版本号
-func (db *DB) applyMigration(m migration) error {
-	tx, err := db.conn.Begin()
-	if err != nil {
-		return fmt.Errorf("开启事务失败: %w", err)
+// v1.9.8 used v19 for the core backend. Development builds used the
+// same number for environment identity, and could already be at v21.
+func reconcileBrowserSchema(tx *sql.Tx, from int) error {
+	var hasBackend bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('browser_cores') WHERE name='fingerprint_backend')").Scan(&hasBackend); err != nil {
+		return err
 	}
-	defer tx.Rollback()
+	if !hasBackend {
+		if _, err := tx.Exec("ALTER TABLE browser_cores ADD COLUMN fingerprint_backend TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+	}
+	for _, m := range migrations {
+		if m.version < 19 || m.version > 21 || m.version > from {
+			continue
+		}
+		for _, stmt := range m.stmts {
+			if _, err := tx.Exec(stmt); err != nil {
+				return err
+			}
+		}
+	}
+	// Keep explicit policies and dev builds' defaults. v1.9.8 profiles
+	// must use their existing switches without an extra WebRTC override.
+	if from < 20 || hasBackend {
+		_, err := tx.Exec(`INSERT INTO browser_profile_network_policy
+   (profile_id,fail_closed,dns_mode,webrtc_mode,locale_link_mode,updated_at)
+   SELECT profile_id,0,'inherit','native','manual',CURRENT_TIMESTAMP FROM browser_profiles WHERE 1
+   ON CONFLICT(profile_id) DO NOTHING`)
+		return err
+	}
+	return nil
+}
 
+func applyMigration(tx *sql.Tx, m migration) error {
 	for _, stmt := range m.stmts {
 		if _, err := tx.Exec(stmt); err != nil {
 			// ALTER TABLE 添加已存在列时忽略（兼容从旧版本直接升级的情况）
-			if isColumnExistsError(err) {
+			if strings.HasPrefix(stmt, "ALTER TABLE ") && isColumnExistsError(err) {
 				continue
 			}
 			return fmt.Errorf("执行语句失败 [%s]: %w", truncate(stmt, 60), err)
@@ -432,7 +500,7 @@ func (db *DB) applyMigration(m migration) error {
 		return fmt.Errorf("记录迁移版本失败: %w", err)
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 // isColumnExistsError 检查是否是列已存在的错误（SQLite 错误信息）
@@ -441,7 +509,7 @@ func isColumnExistsError(err error) bool {
 		return false
 	}
 	s := err.Error()
-	return strings.Contains(s, "duplicate column") || strings.Contains(s, "already exists")
+	return strings.Contains(s, "duplicate column")
 }
 
 // truncate 截断字符串用于日志展示

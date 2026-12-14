@@ -122,6 +122,15 @@ func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
 
 // UpsertAll 在一个事务中保存全部实例，避免批量保存时出现部分成功。
 func (d *SQLiteProfileDAO) UpsertAll(profiles []*Profile) error {
+	return d.upsertAll(profiles, false)
+}
+
+// ImportLegacyProfiles commits the YAML profile and its pre-policy behavior together.
+func (d *SQLiteProfileDAO) ImportLegacyProfiles(profiles []*Profile) error {
+	return d.upsertAll(profiles, true)
+}
+
+func (d *SQLiteProfileDAO) upsertAll(profiles []*Profile, legacy bool) error {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return fmt.Errorf("开启实例批量保存事务失败: %w", err)
@@ -137,6 +146,11 @@ func (d *SQLiteProfileDAO) UpsertAll(profiles []*Profile) error {
 		createdAt, updatedAt, err := upsertProfileWithExecer(tx, profile)
 		if err != nil {
 			return err
+		}
+		if legacy {
+			if err := PreserveLegacyNetworkPolicy(tx, profile.ProfileId); err != nil {
+				return err
+			}
 		}
 		committedTimestamps[i] = timestamps{createdAt: createdAt, updatedAt: updatedAt}
 	}

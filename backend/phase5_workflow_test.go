@@ -62,3 +62,26 @@ func TestWorkflowInterpolationPreservesWholeValueType(t *testing.T) {
 		t.Fatalf("unexpected interpolated value: %#v", got)
 	}
 }
+
+func TestWorkflowResumeAfterUpgrade(t *testing.T) {
+	root := t.TempDir()
+	app := NewApp(root)
+	app.workflowStore = automation.NewWorkflowStore(root)
+	def, err := app.BrowserAutomationWorkflowSave(BrowserAutomationWorkflow{Name: "resume", Enabled: true, Steps: []automation.WorkflowStep{
+		{ID: "one", Type: "set", SaveAs: "first", Value: "intact"},
+		{ID: "two", Type: "set", SaveAs: "second", Value: "{{first}}", Breakpoint: true},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := app.BrowserAutomationWorkflowRun(BrowserAutomationWorkflowRunRequest{WorkflowID: def.ID})
+	if err != nil || run.Status != "paused" || run.NextStep != 1 {
+		t.Fatal(run, err)
+	}
+	app = NewApp(root)
+	app.workflowStore = automation.NewWorkflowStore(root)
+	run, err = app.BrowserAutomationWorkflowResume(run.ID, false)
+	if err != nil || run.Status != "success" || run.Variables["second"] != "intact" {
+		t.Fatal(run, err)
+	}
+}

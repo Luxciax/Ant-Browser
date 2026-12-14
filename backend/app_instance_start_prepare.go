@@ -2,6 +2,7 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/browser"
+	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/logger"
 	"context"
 	"fmt"
@@ -301,7 +302,10 @@ func (a *App) prepareBrowserLaunchContext(ctx context.Context, input browserStar
 		return nil, nil, nil, "", "", startErr
 	}
 
-	userDataDir := a.browserMgr.ResolveUserDataDir(profile)
+	userDataDir, err := a.browserMgr.ResolveUserDataDirChecked(profile)
+	if err != nil {
+		return nil, nil, nil, "", "", fmt.Errorf("实例启动失败：%w", err)
+	}
 	if err := os.MkdirAll(userDataDir, 0o755); err != nil {
 		startErr := fmt.Errorf("实例启动失败：无法创建用户数据目录 %s。原因：%w。请检查目录权限或路径配置。", userDataDir, err)
 		log.Error("用户数据目录创建失败",
@@ -314,8 +318,15 @@ func (a *App) prepareBrowserLaunchContext(ctx context.Context, input browserStar
 		return nil, nil, nil, "", "", startErr
 	}
 
-	fingerprintLaunchArgs, managedFingerprintArgs := sanitizeManagedLaunchArgs(a.buildBrowserFingerprintCapabilityReport(input.ProfileID, profile.CoreId, profile.FingerprintArgs).LaunchArgs)
+	fingerprintReport := a.buildBrowserFingerprintCapabilityReport(input.ProfileID, profile.CoreId, profile.FingerprintArgs)
+	fingerprintLaunchArgs, managedFingerprintArgs := sanitizeManagedLaunchArgs(fingerprintReport.LaunchArgs)
 	logManagedLaunchArgOverrides(log, input.ProfileID, "profile.fingerprintArgs", managedFingerprintArgs)
+	if fingerprintReport.FingerprintBackend == config.FingerprintBackendClearcote {
+		fingerprintLaunchArgs, err = prepareClearcoteProfileArgs(profile.FingerprintArgs, fingerprintLaunchArgs)
+		if err != nil {
+			return nil, nil, nil, "", "", fmt.Errorf("实例启动失败：%w", err)
+		}
+	}
 	fingerprintExpectedArgs := combineFingerprintExpectedArgs(fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs)
 	runtimeBookmarks, fingerprintBookmarkURL, bookmarkErr := a.runtimeBookmarksForProfileExpectedArgsAndProfile(profile.ProfileId, fingerprintExpectedArgs, profile, bookmarks)
 	if bookmarkErr != nil {

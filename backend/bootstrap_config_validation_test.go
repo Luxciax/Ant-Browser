@@ -34,3 +34,18 @@ func TestLoadConfigDoesNotAutoRepairSecurityValidationFailure(t *testing.T) {
 		t.Fatalf("security validation failure created broken-config backup: %#v", broken)
 	}
 }
+
+func TestUpgradeRetainsUnreadableConfig(t *testing.T) {
+	for _, original := range []string{"browser: [", ""} {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if cfg, err := LoadConfig(path); err == nil || cfg != nil {
+			t.Fatal("invalid config started with defaults")
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != original {
+			t.Fatal("replaced config", err)
+		}
+	}
+}

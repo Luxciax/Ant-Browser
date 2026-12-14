@@ -255,9 +255,9 @@ func main() {
 	// 加载配置
 	cfg, err := backend.LoadConfig(backend.ResolveRuntimePath(appRoot, "config.yaml"))
 	if err != nil {
-		log.Printf("加载配置失败，使用默认配置: %v", err)
+		log.Printf("加载配置失败，已停止启动以保留原环境: %v", err)
 		lifecycle.Log(appRoot, "config.error", map[string]interface{}{"error": err.Error()})
-		cfg = backend.DefaultConfig()
+		return
 	}
 	lifecycle.Log(appRoot, "config.loaded", map[string]interface{}{"path": backend.ResolveRuntimePath(appRoot, "config.yaml")})
 

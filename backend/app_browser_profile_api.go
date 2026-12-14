@@ -252,8 +252,8 @@ func (a *App) migrateToSQLite() {
 				}
 				migratedProfiles = append(migratedProfiles, p)
 			}
-			if bulk, ok := a.browserMgr.ProfileDAO.(interface{ UpsertAll([]*browser.Profile) error }); ok {
-				if err := bulk.UpsertAll(migratedProfiles); err != nil {
+			if bulk, ok := a.browserMgr.ProfileDAO.(interface{ ImportLegacyProfiles([]*browser.Profile) error }); ok {
+				if err := bulk.ImportLegacyProfiles(migratedProfiles); err != nil {
 					log.Error("实例迁移失败", logger.F("error", err))
 				} else {
 					log.Info("实例数据已迁移", logger.F("count", len(migratedProfiles)))

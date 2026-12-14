@@ -2,7 +2,7 @@
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "Ant Browser",
   "outputfilename": "ant-chrome",
-  "frontend:install": "npm install && npm run ensure:native",
+  "frontend:install": "npm ci --no-audit --no-fund",
   "frontend:build": "npm run build:clean",
   "author": {
     "name": "Ant Chrome Team",

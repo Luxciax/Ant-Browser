@@ -7,7 +7,7 @@ import (
 
 func backupBuildMappedCoreMergeSQL(tx *sql.Tx) (string, error) {
 	return backupBuildMappedTableMergeSQL(tx, "browser_cores", []backupSourceColumnSpec{
-		{name: "core_id", fallback: "''"}, {name: "core_name", fallback: "''"}, {name: "core_path", fallback: "''"},
+		{name: "core_id", fallback: "''"}, {name: "core_name", fallback: "''"}, {name: "core_path", fallback: "''"}, {name: "fingerprint_backend", fallback: "''"},
 		{name: "is_default", fallback: "0"}, {name: "sort_order", fallback: "0"}, {name: "created_at", fallback: "CURRENT_TIMESTAMP"},
 	}, map[string]string{"core_id": backupImportCoreMapTable}, backupImportMapExistsExpression("s.core_id", backupImportCoreMapTable, true))
 }
@@ -65,4 +65,35 @@ func backupApplyImportReferenceMappings(incomingCfg *config.Config, mappings *ba
 	for i := range incomingCfg.Browser.Environments {
 		incomingCfg.Browser.Environments[i].CoreId = backupImportMappedIDOrOriginal(mappings.Cores, incomingCfg.Browser.Environments[i].CoreId)
 	}
+}
+
+func backupMergeProfileContracts(tx *sql.Tx) error {
+	for _, item := range []struct{ table, columns string }{
+		{"browser_profile_environment_identity", "environment_id,created_at,updated_at"},
+		{"browser_profile_environment_template", "template_id,template_revision,updated_at"},
+		{"browser_profile_network_policy", "fail_closed,dns_mode,webrtc_mode,locale_link_mode,updated_at"},
+	} {
+		exists, err := backupSrcTableExists(tx, item.table)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if item.table == "browser_profile_network_policy" {
+				_, err = tx.Exec(`INSERT INTO browser_profile_network_policy
+ (profile_id,fail_closed,dns_mode,webrtc_mode,locale_link_mode,updated_at)
+ SELECT target_id,0,'inherit','native','manual',CURRENT_TIMESTAMP
+ FROM temp.backup_import_profile_map WHERE imported=1 ON CONFLICT(profile_id) DO NOTHING`)
+				if err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		_, err = tx.Exec("INSERT INTO " + item.table + " (profile_id," + item.columns + ") SELECT m.target_id," + item.columns +
+			" FROM src." + item.table + " s JOIN temp.backup_import_profile_map m ON lower(trim(s.profile_id))=m.source_id WHERE m.imported=1 ON CONFLICT(profile_id) DO NOTHING")
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -305,17 +305,11 @@ function Build-WindowsBinary {
         Push-Location (Join-Path $repoRoot "frontend")
         try {
             Write-Host "[Windows] 预检前端依赖..."
-            # npm 12 rejects lockfile tarball URLs whose host differs from the
-            # configured registry. This repository still contains historical
-            # npmmirror resolved URLs, so rewrite lockfile registry hosts to the
-            # currently configured registry for this clean install instead of
-            # relaxing npm's remote-URL policy.
             Invoke-NativeCommand -FilePath "npm" -Arguments @(
                 "ci",
                 "--prefer-offline",
                 "--no-audit",
-                "--no-fund",
-                "--replace-registry-host=always"
+                "--no-fund"
             )
             Invoke-NativeCommand -FilePath "npm" -Arguments @("run", "ensure:native")
             Write-Host "✓ 前端依赖已就绪"
@@ -324,7 +318,7 @@ function Build-WindowsBinary {
         finally {
             Pop-Location
         }
-        Invoke-NativeCommand -FilePath "wails" -Arguments @("build", "-tags", "native_webview2loader")
+        Invoke-NativeCommand -FilePath "wails" -Arguments @("build", "-platform", "windows/amd64", "-tags", "native_webview2loader")
     }
     finally {
         $env:GOPROXY = $previousGoProxy
@@ -868,7 +862,7 @@ try {
         }
     }
     Write-Host ""
-    Write-Host "提示：用户安装后可将旧的 data\ 目录粘贴到安装目录覆盖初始数据"
+    Write-Host "提示：升级前请退出所有实例并备份数据，保留原配置、内核和数据目录。"
     exit 0
 }
 catch {

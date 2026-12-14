@@ -334,6 +334,9 @@ WHERE NOT EXISTS (
 		}
 	}
 
+	if err := backupMergeProfileContracts(tx); err != nil {
+		return nil, err
+	}
 	if err := a.backupNormalizeImportedDatabasePaths(tx, incomingCfg, mappings); err != nil {
 		return nil, err
 	}

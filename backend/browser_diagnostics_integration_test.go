@@ -40,7 +40,15 @@ func TestNativeBrowserDiagnosticsAndWorker(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	cmd := exec.Command(binary, "--headless=new", "--user-data-dir="+dir, "--remote-debugging-port=0", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-proxy-server", "--timezone=America/New_York", "--fingerprint-hardware-concurrency=8", "about:blank")
+	// A fresh about:blank has an opaque origin and cannot create SharedWorker.
+	// Use a real HTTP origin served exclusively on the test loopback listener.
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<title>worker fixture</title>"))
+	}))
+	defer origin.Close()
+	fixture := strings.Replace(origin.URL, "127.0.0.1", "worker.test", 1)
+	cmd := exec.Command(binary, "--headless=new", "--host-resolver-rules=MAP worker.test 127.0.0.1", "--user-data-dir="+dir, "--remote-debugging-port=0", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-proxy-server", "--timezone=America/New_York", "--fingerprint-hardware-concurrency=8", fixture)
 	monitor, err := newBrowserProcessMonitor(cmd)
 	if err != nil {
 		t.Fatal(err)
@@ -65,6 +73,17 @@ func TestNativeBrowserDiagnosticsAndWorker(t *testing.T) {
 	port, err = waitBrowserDebugPortReadyContext(ctx, 0, dir, 8*time.Second, monitor)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for {
+		result, e := cdpCall(port, "Runtime.evaluate", map[string]any{"expression": "document.title", "returnByValue": true})
+		value, _ := result["result"].(map[string]any)
+		if e == nil && value["value"] == "worker fixture" {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatal("worker fixture unavailable", e)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	events := make(chan diagnostics.Event, 128)
 	stopped := make(chan struct{})
@@ -100,6 +119,9 @@ func TestNativeBrowserDiagnosticsAndWorker(t *testing.T) {
 	runtimeInfo, err := evaluateBrowserFingerprintRuntime(port)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if runtimeInfo.SharedWorker == nil || !runtimeInfo.SharedWorker.Executed {
+		t.Fatalf("SharedWorker missing: %+v", runtimeInfo.SharedWorker)
 	}
 	status, issues := assessFingerprintRuntime(runtimeInfo, BrowserFingerprintExpectedInfo{Timezone: "America/New_York", HardwareConcurrency: "8"})
 	if status != "passed_basic" {
@@ -230,5 +252,18 @@ func TestNativeKernelDiagnosticEvidence(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("observer shutdown failed")
+	}
+}
+
+func TestNetworkPolicyDirectSelection(t *testing.T) {
+	policy := browser.DefaultNetworkPolicy("profile")
+	for _, p := range []*BrowserProfile{{ProxyId: "__direct__"}, {ProxyConfig: "direct://"}, {}} {
+		mode := configuredNetworkMode(p, browserStartInput{})
+		if err := validateEffectiveNetworkPolicy(policy, mode, "direct"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := validateEffectiveNetworkPolicy(policy, configuredNetworkMode(&BrowserProfile{ProxyId: "bound"}, browserStartInput{}), "direct"); err == nil {
+		t.Fatal("bound proxy failed open")
 	}
 }

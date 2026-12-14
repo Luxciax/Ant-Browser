@@ -486,6 +486,10 @@ export function BrowserExtensionSetEnabled(arg1, arg2) {
   return window['go']['main']['App']['BrowserExtensionSetEnabled'](arg1, arg2);
 }
 
+export function BrowserFingerprintProfileImport() {
+  return window['go']['main']['App']['BrowserFingerprintProfileImport']();
+}
+
 export function BrowserGetAllTags() {
   return window['go']['main']['App']['BrowserGetAllTags']();
 }

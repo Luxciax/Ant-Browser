@@ -67,6 +67,9 @@ jobs:
           }
       - name: Build installer and portable package
         run: ./bat/publish.ps1 -Target WINDOWS -WindowsFormat BOTH -Version $env:RELEASE_VERSION
+      - name: Check browser adapters
+        working-directory: frontend
+        run: node scripts/test-fingerprint-adapters.mjs
       - name: Validate packages and create checksums
         run: |
           $output = Join-Path $PWD 'publish/output'

@@ -12,6 +12,11 @@ import (
 
 const EnvironmentContractSchemaVersion = 2
 
+func IsExplicitDirectRoute(id, value string) bool {
+	id = strings.TrimSpace(id)
+	return strings.EqualFold(id, directProxyID) || (id == "" && strings.EqualFold(strings.TrimSpace(value), "direct://"))
+}
+
 // EnvironmentIdentity decouples one logical browser environment from the
 // storage row/profile ID used by the current database.
 type EnvironmentIdentity struct {
@@ -204,7 +209,9 @@ func (m *Manager) EnvironmentContract(profileID string) (*EnvironmentContractV2,
 	}
 
 	networkMode := "direct"
-	if strings.TrimSpace(snapshot.ProxyId) != "" {
+	if IsExplicitDirectRoute(snapshot.ProxyId, snapshot.ProxyConfig) {
+		networkMode = "direct"
+	} else if strings.TrimSpace(snapshot.ProxyId) != "" {
 		networkMode = "proxy_pool"
 	} else if strings.TrimSpace(snapshot.ProxyConfig) != "" {
 		networkMode = "custom_proxy"

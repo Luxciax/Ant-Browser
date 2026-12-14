@@ -17,11 +17,13 @@ export async function saveBrowserCore(input: BrowserCoreInput): Promise<boolean>
   }
 
   const nextCores = [...getMockCores()]
+  const existing = nextCores.find(core => core.coreId === input.coreId)
+  const normalized: BrowserCore = { ...input, fingerprintBackend: input.fingerprintBackend === 'auto' ? existing?.fingerprintBackend || 'generic-chromium' : input.fingerprintBackend }
   const index = nextCores.findIndex((core) => core.coreId === input.coreId)
   if (index >= 0) {
-    nextCores[index] = input
+    nextCores[index] = normalized
   } else {
-    nextCores.push({ ...input, coreId: input.coreId || `core-${Date.now()}` })
+    nextCores.push({ ...normalized, coreId: input.coreId || `core-${Date.now()}` })
   }
   setMockCores(nextCores)
   return true
@@ -104,4 +106,10 @@ export async function openCorePath(corePath: string): Promise<boolean> {
     return true
   }
   return false
+}
+
+export async function importFingerprintProfile(): Promise<{filePath: string} | null> {
+  const bindings = await getBindings()
+  if (!bindings?.BrowserFingerprintProfileImport) throw new Error('请在桌面应用中导入 Profile JSON')
+  return await bindings.BrowserFingerprintProfileImport()
 }

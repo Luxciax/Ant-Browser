@@ -43,12 +43,14 @@
     "lodash": "4.18.1",
     "mdast-util-to-hast": "13.2.2",
     "tailwindcss": {
-      "glob": {
-        ".": "14.0.2",
-        "minimatch": "11.0.9"
-      },
       "picomatch": "2.3.2",
       "postcss-selector-parser": "6.1.5"
+    },
+    "sucrase": {
+      "glob": {
+        ".": "14.0.9",
+        "minimatch": "11.0.13"
+      }
     }
   }
 }

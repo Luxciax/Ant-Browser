@@ -2,6 +2,7 @@ package config
 
 import (
 	"ant-chrome/backend/internal/fsutil"
+	"bytes"
 	"fmt"
 	"os"
 
@@ -18,6 +19,9 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("读取配置文件失败: %w", err)
 	}
 
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, fmt.Errorf("配置文件为空")
+	}
 	config := Config{}
 	config.Logging = DefaultConfig().Logging
 	config.Browser.RestoreLastSession = DefaultConfig().Browser.RestoreLastSession

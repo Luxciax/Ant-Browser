@@ -28,7 +28,11 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 
-	cfg := a.startupLoadConfig()
+	cfg, err := LoadConfig(a.resolveAppPath("config.yaml"))
+	if err != nil {
+		runtime.LogFatal(ctx, fmt.Sprintf("加载配置失败，已停止启动以保留原环境: %v", err))
+		return
+	}
 	a.config = cfg
 	a.applyRuntimeConfig(cfg.Runtime)
 
@@ -93,14 +97,6 @@ func (a *App) startup(ctx context.Context) {
 	a.emitRuntimeEvent("app:ready")
 
 	log.Info("应用启动成功")
-}
-
-func (a *App) startupLoadConfig() *config.Config {
-	cfg, err := LoadConfig(a.resolveAppPath("config.yaml"))
-	if err != nil {
-		return config.DefaultConfig()
-	}
-	return cfg
 }
 
 func (a *App) startupInitLogger(ctx context.Context, cfg *config.Config) *logger.Logger {

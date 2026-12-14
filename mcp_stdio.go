@@ -34,7 +34,8 @@ func isMCPStdioInvocation(args []string) bool {
 func runMCPStdioBridge(appRoot string) int {
 	cfg, err := backend.LoadConfig(backend.ResolveRuntimePath(appRoot, "config.yaml"))
 	if err != nil {
-		cfg = backend.DefaultConfig()
+		fmt.Fprintln(os.Stderr, "Ant Browser MCP 配置读取失败，已停止连接")
+		return 1
 	}
 	endpoint := backend.ResolveMCPClientEndpoint(cfg)
 

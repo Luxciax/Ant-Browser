@@ -1101,6 +1101,7 @@ export namespace backend {
 	    }
 	}
 	export class BrowserFingerprintCapabilityReport {
+	    fingerprintBackend: string;
 	    profileId: string;
 	    coreId: string;
 	    coreName: string;
@@ -1118,6 +1119,7 @@ export namespace backend {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.fingerprintBackend = source["fingerprintBackend"];
 	        this.profileId = source["profileId"];
 	        this.coreId = source["coreId"];
 	        this.coreName = source["coreName"];
@@ -1150,6 +1152,11 @@ export namespace backend {
 	}
 	
 	export class BrowserFingerprintExpectedInfo {
+	    screenWidth: string;
+	    screenHeight: string;
+	    availWidth: string;
+	    availHeight: string;
+	    devicePixelRatio: string;
 	    language: string;
 	    acceptLanguage: string;
 	    timezone: string;
@@ -1180,6 +1187,11 @@ export namespace backend {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.screenWidth = source["screenWidth"];
+	        this.screenHeight = source["screenHeight"];
+	        this.availWidth = source["availWidth"];
+	        this.availHeight = source["availHeight"];
+	        this.devicePixelRatio = source["devicePixelRatio"];
 	        this.language = source["language"];
 	        this.acceptLanguage = source["acceptLanguage"];
 	        this.timezone = source["timezone"];
@@ -1250,6 +1262,8 @@ export namespace backend {
 	    }
 	}
 	export class BrowserFingerprintRuntimeInfo {
+	    availWidth: number;
+	    availHeight: number;
 	    worker?: BrowserFingerprintWorkerInfo;
 	    iframe?: BrowserFingerprintWorkerInfo;
 	    sharedWorker?: BrowserFingerprintWorkerInfo;
@@ -1287,6 +1301,8 @@ export namespace backend {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.availWidth = source["availWidth"];
+	        this.availHeight = source["availHeight"];
 	        this.worker = this.convertValues(source["worker"], BrowserFingerprintWorkerInfo);
 	        this.iframe = this.convertValues(source["iframe"], BrowserFingerprintWorkerInfo);
 	        this.sharedWorker = this.convertValues(source["sharedWorker"], BrowserFingerprintWorkerInfo);
@@ -2038,6 +2054,18 @@ export namespace backend {
 	        this.sameSite = source["sameSite"];
 	    }
 	}
+	export class FingerprintProfileImportResult {
+	    filePath: string;
+
+	    static createFrom(source: any = {}) {
+	        return new FingerprintProfileImportResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.filePath = source["filePath"];
+	    }
+	}
 	export class ProfilePackageExportOptions {
 	    portableLogin: boolean;
 	    migrationPassword: string;
@@ -2770,6 +2798,7 @@ export namespace browser {
 	    }
 	}
 	export class CoreInput {
+	    fingerprintBackend: string;
 	    coreId: string;
 	    coreName: string;
 	    corePath: string;
@@ -2781,6 +2810,7 @@ export namespace browser {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.fingerprintBackend = source["fingerprintBackend"];
 	        this.coreId = source["coreId"];
 	        this.coreName = source["coreName"];
 	        this.corePath = source["corePath"];
@@ -3486,6 +3516,7 @@ export namespace config {
 	    }
 	}
 	export class BrowserCore {
+	    fingerprintBackend: string;
 	    coreId: string;
 	    coreName: string;
 	    corePath: string;
@@ -3497,6 +3528,7 @@ export namespace config {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.fingerprintBackend = source["fingerprintBackend"];
 	        this.coreId = source["coreId"];
 	        this.coreName = source["coreName"];
 	        this.corePath = source["corePath"];
