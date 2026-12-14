@@ -25,7 +25,13 @@ try {
   console.log('fingerprint-chromium regression passed')
   const adapterOutput = join(dir, 'registry.mjs')
   await bundle('src/modules/browser/utils/fingerprintAdapters/index.ts', adapterOutput.split(/[\\/]/).pop())
-  const { getFingerprintAdapter, storeFingerprintConfig } = await import(pathToFileURL(adapterOutput).href)
+  const { CLEARCOTE_CONFIG_ARG, getFingerprintAdapter, storedProfileIssue, storeFingerprintConfig } = await import(pathToFileURL(adapterOutput).href)
+  const entry = CLEARCOTE_CONFIG_ARG + JSON.stringify({ mode: 'profile', fingerprintProfile: { source: 'file', filePath: 'synthetic.json' } })
+  assert.equal(storedProfileIssue([entry]), '')
+  assert.notEqual(storedProfileIssue([entry, entry]), '')
+  for (const raw of ['{', '[]', 'null', '{"mode":"unknown"}', '{"fingerprintProfile":{"source":"file","filePath":""}}']) {
+    assert.notEqual(storedProfileIssue([CLEARCOTE_CONFIG_ARG + raw]), '')
+  }
   const clearcote = getFingerprintAdapter('clearcote')
   const config = { seed: '12345', platform: 'windows', hardwareConcurrency: '8', deviceMemory: '8', screenWidth: '1920', touchPoints: '0', devicePixelRatio: '1.25', mode: 'manual' }
   const args = clearcote.serialize(config)

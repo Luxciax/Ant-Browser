@@ -52,6 +52,7 @@ func TestNativeFingerprintBackendAcceptance(t *testing.T) {
 		}
 	}
 
+	verifyLive := make(map[int]func(string))
 	launch := func(binary string, backend config.FingerprintBackend, id, userDir string, raw []string) (int, []string, func()) {
 		t.Helper()
 		cfg := config.DefaultConfig()
@@ -107,6 +108,13 @@ func TestNativeFingerprintBackendAcceptance(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(closeBrowser)
+		verifyLive[port] = func(capability string) {
+			verifyPhaseFiveLiveReceipt(t, app, &BrowserProfile{
+				ProfileId: id, ProfileName: "Synthetic kernel verification", CoreId: "kernel",
+				FingerprintArgs: raw, LastLaunchArgs: args, UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+				Running: true, RuntimeState: browser.RuntimeRunning, DebugReady: true, DebugPort: port, Pid: cmd.Process.Pid,
+			}, capability)
+		}
 		return port, native, closeBrowser
 	}
 	evaluate := func(port int, expression string) any {
@@ -139,6 +147,7 @@ func TestNativeFingerprintBackendAcceptance(t *testing.T) {
 	userDir := t.TempDir()
 	port, args, closeFirst := launch(clearBinary, config.FingerprintBackendClearcote, "stable-profile", userDir, raw)
 	navigate(port)
+	verifyLive[port]("CPU")
 	runtimeInfo, err := evaluateBrowserFingerprintRuntime(port)
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +163,7 @@ func TestNativeFingerprintBackendAcceptance(t *testing.T) {
 	// A second kernel remains open concurrently and has an independent UserDataDir.
 	legacyPort, _, _ := launch(legacyBinary, config.FingerprintBackendFingerprintChromium, "legacy-profile", t.TempDir(), []string{"--fingerprint=54321", "--fingerprint-platform=windows", "--fingerprint-hardware-concurrency=6", "--timezone=Asia/Tokyo"})
 	navigate(legacyPort)
+	verifyLive[legacyPort]("CPU 核心数")
 	if value := evaluate(legacyPort, "localStorage.getItem('ant-isolation')"); value != nil {
 		t.Fatalf("profile storage leaked across kernels: %v", value)
 	}
@@ -180,6 +190,12 @@ func TestNativeFingerprintBackendAcceptance(t *testing.T) {
 	if err = os.WriteFile(profileFile, []byte(`{"hardware_concurrency":2,"device_memory":2,"screen":{"width":1920,"height":1080}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
+	deviceImporter := NewApp(t.TempDir())
+	imported, err := deviceImporter.importFingerprintProfileFile(profileFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profileFile = imported.FilePath
 	profileMetadata, _ := json.Marshal(map[string]any{"mode": "profile", "fingerprintProfile": map[string]string{"source": "file", "filePath": profileFile}})
 	importedPort, _, _ := launch(clearBinary, config.FingerprintBackendClearcote, "profile-only", t.TempDir(), []string{clearcoteConfigArg + string(profileMetadata)})
 	if evaluate(importedPort, "navigator.hardwareConcurrency") != float64(2) || evaluate(importedPort, "screen.width") != float64(1920) {
