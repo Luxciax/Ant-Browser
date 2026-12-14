@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue)](https://github.com/Luxciax/Ant-Browser)
 [![Issues](https://img.shields.io/github/issues/Luxciax/Ant-Browser)](https://github.com/Luxciax/Ant-Browser/issues)
 
-当前源码版本：`1.9.9`
+当前源码版本：`2.0.0`
 
 完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -150,7 +150,7 @@ npm --prefix frontend run build
 - Windows 开发/发布：[bat/README.md](bat/README.md)
 - Linux 发布：[publish/linux/README.md](publish/linux/README.md)
 - macOS 发布：[publish/mac/README.md](publish/mac/README.md)
-- 发布说明：[publish/release-notes-1.9.9.md](publish/release-notes-1.9.9.md)
+- 发布说明：[publish/release-notes-2.0.0.md](publish/release-notes-2.0.0.md)
 - 版本历史：[CHANGELOG.md](CHANGELOG.md)
 
 ## License
