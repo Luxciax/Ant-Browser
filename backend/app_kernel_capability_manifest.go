@@ -200,38 +200,51 @@ func (a *App) BrowserProfileKernelCapabilityManifest(profileID string) (BrowserK
 	snapshot := copyBrowserProfileSnapshot(profile)
 	a.browserMgr.Mutex.Unlock()
 	manifest := a.browserKernelCapabilityManifest(snapshot)
-	if receipt, receiptErr := a.BrowserProfileLaunchReceipt(profileID); receiptErr == nil && receipt != nil {
-		contract, contractErr := a.browserMgr.EnvironmentContract(profileID)
-		if contractErr == nil && contract != nil &&
-			receipt.Plan.EnvironmentRevision == contract.Environment.Revision &&
-			receipt.DebugReady {
-			for index := range manifest.Capabilities {
-				if manifest.Capabilities[index].Capability == "managed-debug-endpoint" {
-					manifest.Capabilities[index].Acknowledged = true
-					manifest.Capabilities[index].Observed = true
-					manifest.Capabilities[index].Status = "observed"
-				}
-			}
-		}
+	receipt, err := a.BrowserProfileLaunchReceipt(profileID)
+	if err != nil || receipt == nil || !receipt.DebugReady || receipt.State != "ready" ||
+		!snapshot.Running || !snapshot.DebugReady || snapshot.Pid <= 0 || receipt.PID != snapshot.Pid ||
+		receipt.DebugPort != snapshot.DebugPort || snapshot.DebugPort <= 0 {
+		return manifest, nil
 	}
-	if evidence, evidenceErr := a.BrowserProfileRuntimeEvidence(profileID); evidenceErr == nil && evidence != nil {
-		contract, contractErr := a.browserMgr.EnvironmentContract(profileID)
-		if contractErr == nil && contract != nil &&
-			evidence.EnvironmentRevision != "" &&
-			evidence.EnvironmentRevision == contract.Environment.Revision {
-			for index := range manifest.Capabilities {
-				field, ok := evidenceFieldByCapability(evidence, manifest.Capabilities[index].Capability)
-				if !ok || !field.Observed {
-					continue
-				}
-				manifest.Capabilities[index].Observed = true
-				if field.Assertion == "passed" {
-					manifest.Capabilities[index].Verified = true
-					manifest.Capabilities[index].Status = "verified"
-				} else if manifest.Capabilities[index].Status != "verified" {
-					manifest.Capabilities[index].Status = "observed"
-				}
-			}
+	plan := receipt.Plan
+	contract, err := a.browserMgr.EnvironmentContract(profileID)
+	if err != nil || contract == nil || plan.Digest == "" || plan.EnvironmentID == "" ||
+		plan.EnvironmentID != contract.Environment.EnvironmentID ||
+		plan.EnvironmentRevision == "" || plan.EnvironmentRevision != contract.Environment.Revision ||
+		plan.Kernel.CoreID != manifest.CoreID || manifest.BinarySHA256 == "" ||
+		plan.Kernel.BinarySHA256 != manifest.BinarySHA256 || plan.Kernel.BrowserVersion != manifest.BrowserVersion {
+		manifest.Warnings = append(manifest.Warnings, "当前内核或配置与启动记录无法核对，未沿用历史验证结果")
+		return manifest, nil
+	}
+	evidence, _ := a.BrowserProfileRuntimeEvidence(profileID)
+	if evidence != nil && (evidence.PlanDigest != plan.Digest ||
+		evidence.EnvironmentID != plan.EnvironmentID || evidence.EnvironmentRevision != plan.EnvironmentRevision) {
+		manifest.Warnings = append(manifest.Warnings, "已有验证结果属于其他启动记录，请重新自测")
+		evidence = nil
+	}
+	for i := range manifest.Capabilities {
+		item := &manifest.Capabilities[i]
+		if item.Capability == "managed-debug-endpoint" {
+			item.Acknowledged = true
+			item.Observed = true
+			item.Status = "observed"
+			continue
+		}
+		if !item.Emitted {
+			continue
+		}
+		field, ok := evidenceFieldByCapability(evidence, item.Capability)
+		if !ok || !field.Observed {
+			continue
+		}
+		item.Observed = true
+		item.Status = "observed"
+		switch field.Assertion {
+		case "passed":
+			item.Verified = true
+			item.Status = "verified"
+		case "mismatch":
+			item.Status = "mismatch"
 		}
 	}
 	return manifest, nil

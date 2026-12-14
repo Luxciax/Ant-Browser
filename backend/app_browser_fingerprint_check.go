@@ -91,25 +91,32 @@ type BrowserFingerprintExpectedInfo struct {
 }
 
 func (a *App) BrowserProfileFingerprintCheck(profileId string) (*BrowserFingerprintCheckResult, error) {
+	result, _, err := a.checkFingerprintWithEvidence(profileId)
+	return result, err
+}
+
+func (a *App) checkFingerprintWithEvidence(profileId string) (*BrowserFingerprintCheckResult, *BrowserRuntimeEvidenceV2, error) {
 	profileId = strings.TrimSpace(profileId)
 	if profileId == "" {
-		return nil, fmt.Errorf("实例 ID 不能为空")
+		return nil, nil, fmt.Errorf("实例 ID 不能为空")
 	}
 
+	unlock := a.lockProfileRuntimeOperation(profileId)
+	defer unlock()
 	profile, err := a.fingerprintCheckRuntimeProfileSnapshot(profileId, detectBrowserRuntimeByUserDataDir, browserDebugPortReady)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if browser.NormalizeProfileRuntimeState(profile) != browser.RuntimeRunning || !profile.DebugReady || profile.DebugPort <= 0 {
-		return nil, fmt.Errorf("实例未处于可自测状态，请先启动实例并等待调试端口就绪")
+		return nil, nil, fmt.Errorf("实例未处于可自测状态，请先启动实例并等待调试端口就绪")
 	}
 	if err := probeBrowserDebugPort(profile.DebugPort, browserDebugProbeTimeout); err != nil {
-		return nil, fmt.Errorf("实例调试端口不可用，请重启实例后再试: %w", err)
+		return nil, nil, fmt.Errorf("实例调试端口不可用，请重启实例后再试: %w", err)
 	}
 
 	runtimeInfo, err := evaluateBrowserFingerprintRuntime(profile.DebugPort)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	expected := a.fingerprintExpectedForProfile(profile.ProfileId, profile, a.fingerprintCheckExpectedArgsFromProfile(profile))
 	status, issues := assessFingerprintRuntime(runtimeInfo, expected)
@@ -121,9 +128,9 @@ func (a *App) BrowserProfileFingerprintCheck(profileId string) (*BrowserFingerpr
 		Expected: expected,
 	}
 	evidence := buildRuntimeEvidenceV2(result)
-	a.attachRuntimeEvidenceContext(&evidence)
+	a.attachRuntimeEvidenceContext(&evidence, profile)
 	a.storeRuntimeEvidence(evidence)
-	return result, nil
+	return result, &evidence, nil
 }
 
 func (a *App) fingerprintCheckRuntimeProfileSnapshot(profileId string, detector func(string) (browserRuntimeDetection, bool), debugPortReady func(int) bool) (*BrowserProfile, error) {

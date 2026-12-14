@@ -171,9 +171,7 @@ func (a *App) resolveBrowserCoreForFingerprintReport(coreId string) (BrowserCore
 		coreId = ""
 	}
 	if coreId != "" {
-		if core, ok := a.browserMgr.GetCore(coreId); ok {
-			return core, true
-		}
+		return a.browserMgr.GetCore(coreId)
 	}
 	return a.browserMgr.GetDefaultCore()
 }

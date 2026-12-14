@@ -1,5 +1,5 @@
 import { KernelFingerprintPanel } from '../../modules/browser/components/KernelFingerprintPanel'
-import type { FingerprintBackend } from '../../modules/browser/utils/fingerprintAdapters'
+import { storedProfileIssue, type FingerprintBackend } from '../../modules/browser/utils/fingerprintAdapters'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, HelpCircle, RefreshCw } from 'lucide-react'
 import {
@@ -181,5 +181,7 @@ function LegacyFishFingerprintEditor({ value, onChange }: FishFingerprintEditorP
 }
 
 export function FishFingerprintEditor({ backend = 'fingerprint-chromium', ...props }: FishFingerprintEditorProps) {
- return backend === 'fingerprint-chromium' ? <LegacyFishFingerprintEditor {...props} /> : <KernelFingerprintPanel {...props} backend={backend} />
+  if (backend !== 'fingerprint-chromium') return <KernelFingerprintPanel {...props} backend={backend} />
+  const issue = storedProfileIssue(props.value)
+  return issue ? <p role="alert">{issue}</p> : <LegacyFishFingerprintEditor {...props} />
 }

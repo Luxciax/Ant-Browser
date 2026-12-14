@@ -162,7 +162,7 @@ func buildRuntimeEvidenceV2(check *BrowserFingerprintCheckResult) BrowserRuntime
 	return evidence
 }
 
-func (a *App) attachRuntimeEvidenceContext(evidence *BrowserRuntimeEvidenceV2) {
+func (a *App) attachRuntimeEvidenceContext(evidence *BrowserRuntimeEvidenceV2, profile *BrowserProfile) {
 	if a == nil || evidence == nil || strings.TrimSpace(evidence.ProfileID) == "" {
 		return
 	}
@@ -173,7 +173,10 @@ func (a *App) attachRuntimeEvidenceContext(evidence *BrowserRuntimeEvidenceV2) {
 		}
 	}
 	if receipt, err := a.BrowserProfileLaunchReceipt(evidence.ProfileID); err == nil && receipt != nil {
-		if evidence.EnvironmentRevision == "" || receipt.Plan.EnvironmentRevision == evidence.EnvironmentRevision {
+		if profile != nil && receipt.State == "ready" && receipt.DebugReady &&
+			receipt.PID == profile.Pid && receipt.DebugPort == profile.DebugPort &&
+			evidence.EnvironmentID != "" && evidence.EnvironmentID == receipt.Plan.EnvironmentID &&
+			evidence.EnvironmentRevision != "" && receipt.Plan.EnvironmentRevision == evidence.EnvironmentRevision {
 			evidence.PlanDigest = receipt.Plan.Digest
 		}
 	}
@@ -187,7 +190,7 @@ func (a *App) storeRuntimeEvidence(evidence BrowserRuntimeEvidenceV2) {
 	if a.runtimeEvidence == nil {
 		a.runtimeEvidence = make(map[string]BrowserRuntimeEvidenceV2)
 	}
-	a.runtimeEvidence[evidence.ProfileID] = evidence
+	a.runtimeEvidence[evidence.ProfileID] = cloneRuntimeEvidence(evidence)
 	a.runtimeEvidenceMu.Unlock()
 }
 
@@ -224,23 +227,34 @@ func (a *App) BrowserProfileRuntimeEvidence(profileID string) (*BrowserRuntimeEv
 // BrowserProfileRuntimeVerify is explicit: ordinary runtime/status reads never
 // invoke the CDP fingerprint check.
 func (a *App) BrowserProfileRuntimeVerify(profileID string) (*BrowserRuntimeEvidenceV2, error) {
-	check, err := a.BrowserProfileFingerprintCheck(profileID)
-	if err != nil {
-		return nil, err
+	_, evidence, err := a.checkFingerprintWithEvidence(profileID)
+	return evidence, err
+}
+
+// Display labels differ between adapters. Match only equivalent evidence fields.
+func evidenceKeyForCapability(name string) string {
+	switch strings.TrimSpace(name) {
+	case "CPU", "CPU 核心数":
+		return "hardwareConcurrency"
+	case "GPU Vendor", "WebGL Vendor":
+		return "webglVendor"
+	case "GPU Renderer", "WebGL Renderer":
+		return "webglRenderer"
+	default:
+		return ""
 	}
-	evidence := buildRuntimeEvidenceV2(check)
-	a.attachRuntimeEvidenceContext(&evidence)
-	a.storeRuntimeEvidence(evidence)
-	copyEvidence := cloneRuntimeEvidence(evidence)
-	return &copyEvidence, nil
 }
 
 func evidenceFieldByCapability(evidence *BrowserRuntimeEvidenceV2, capability string) (BrowserRuntimeEvidenceField, bool) {
 	if evidence == nil {
 		return BrowserRuntimeEvidenceField{}, false
 	}
+	key := evidenceKeyForCapability(capability)
 	for _, field := range evidence.Fields {
-		if strings.EqualFold(strings.TrimSpace(field.Capability), strings.TrimSpace(capability)) {
+		if key != "" && field.Key == key {
+			return field, true
+		}
+		if key == "" && strings.EqualFold(strings.TrimSpace(field.Capability), strings.TrimSpace(capability)) {
 			return field, true
 		}
 	}

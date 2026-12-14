@@ -1,4 +1,4 @@
-import { getFingerprintAdapter, resolveFingerprintBackend, storeFingerprintConfig } from '../../modules/browser/utils/fingerprintAdapters'
+import { storedProfileIssue, getFingerprintAdapter, resolveFingerprintBackend, storeFingerprintConfig } from '../../modules/browser/utils/fingerprintAdapters'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, ChevronUp, FolderOpen, Gauge, HelpCircle, Layers3, MapPin, Save, ShieldCheck } from 'lucide-react'
@@ -169,6 +169,8 @@ export function FishBrowserEditPage() {
   const handleBack = () => { if (isDirty) setLeaveConfirm(true); else navigate('/browser/list') }
   const handleOpenDataDir = async () => { if (!formData.userDataDir.trim()) { toast.error('请先输入用户数据目录'); return } try { await openUserDataDir(formData.userDataDir) } catch (error) { toast.error(error instanceof Error ? error.message : '打开目录失败') } }
   const handleApplyProxyLocation = async () => {
+    const issue = storedProfileIssue(formData.fingerprintArgs)
+    if (issue) { toast.error(issue); return }
     if (proxyMode !== 'pool' || !formData.proxyId || formData.proxyId === DIRECT_PROXY_ID) { toast.error('请选择代理池中的非直连节点'); return }
     setLocationResolving(true); setLocationResult(null)
     try {

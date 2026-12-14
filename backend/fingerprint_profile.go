@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -47,6 +48,79 @@ func encodeFingerprintProfile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return encodeFingerprintProfileBytes(raw)
+}
+
+// Only new imports use the format gate. Existing references keep their original bytes.
+func validateProfileImport(raw []byte) error {
+	if !utf8.Valid(raw) {
+		return fmt.Errorf("设备档案必须使用 UTF-8 编码")
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || len(fields) == 0 {
+		return fmt.Errorf("设备档案不能为空")
+	}
+	if fields["template_id"] != nil || fields["templates"] != nil ||
+		(fields["schema_version"] != nil && (fields["fixed"] != nil || fields["flags_preview"] != nil)) {
+		return fmt.Errorf("不支持直接导入研究模板或模板目录，请选择 Clearcote 设备档案")
+	}
+	recognized := false
+	for _, key := range []string{"navigator", "screen"} {
+		value, exists := fields[key]
+		if !exists {
+			continue
+		}
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(value, &obj) != nil || len(obj) == 0 {
+			return fmt.Errorf("设备档案的 %s 必须是非空对象", key)
+		}
+		if key == "navigator" {
+			for _, field := range []string{"platform", "userAgent", "language"} {
+				entry, ok := obj[field]
+				if !ok {
+					continue
+				}
+				var text string
+				if json.Unmarshal(entry, &text) != nil || strings.TrimSpace(text) == "" {
+					return fmt.Errorf("设备档案的 navigator.%s 必须是非空文本", field)
+				}
+				recognized = true
+			}
+			continue
+		}
+		for _, field := range []string{"width", "height"} {
+			entry, ok := obj[field]
+			if !ok {
+				continue
+			}
+			var n int
+			if json.Unmarshal(entry, &n) != nil || n <= 0 {
+				return fmt.Errorf("设备档案的 screen.%s 必须是正整数", field)
+			}
+			recognized = true
+		}
+	}
+	if value, ok := fields["hardware_concurrency"]; ok {
+		var count int
+		if json.Unmarshal(value, &count) != nil || count <= 0 {
+			return fmt.Errorf("设备档案的 hardware_concurrency 必须是正整数")
+		}
+		recognized = true
+	}
+	if value, ok := fields["device_memory"]; ok {
+		var n float64
+		if json.Unmarshal(value, &n) != nil || n <= 0 {
+			return fmt.Errorf("设备档案的 device_memory 必须是正数")
+		}
+		recognized = true
+	}
+	if !recognized {
+		return fmt.Errorf("无法识别设备档案结构，未保存文件")
+	}
+	return nil
+}
+
+func encodeFingerprintProfileBytes(raw []byte) (string, error) {
 	var buffer bytes.Buffer
 	writer, err := gzip.NewWriterLevel(&buffer, gzip.BestCompression)
 	if err != nil {
@@ -70,7 +144,10 @@ func (a *App) importFingerprintProfileFile(sourcePath string) (*FingerprintProfi
 	if err != nil {
 		return nil, err
 	}
-	if _, err = encodeFingerprintProfile(sourcePath); err != nil {
+	if err = validateProfileImport(raw); err != nil {
+		return nil, err
+	}
+	if _, err = encodeFingerprintProfileBytes(raw); err != nil {
 		return nil, err
 	}
 	directory := a.resolveAppPath(filepath.Join("data", "fingerprint-profiles"))
@@ -80,13 +157,27 @@ func (a *App) importFingerprintProfileFile(sourcePath string) (*FingerprintProfi
 	destination := filepath.Join(directory, fmt.Sprintf("%x.json", sha256.Sum256(raw)))
 	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if os.IsExist(err) {
+		info, statErr := os.Lstat(destination)
+		if statErr != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("无法确认已有设备档案，未覆盖原文件")
+		}
+		existing, readErr := readFingerprintProfile(destination)
+		if readErr != nil || !bytes.Equal(existing, raw) {
+			return nil, fmt.Errorf("已有设备档案内容异常，未覆盖原文件")
+		}
 		return &FingerprintProfileImportResult{FilePath: destination}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	_, writeErr := file.Write(raw)
+	if writeErr == nil {
+		writeErr = file.Sync()
+	}
 	closeErr := file.Close()
+	if writeErr != nil || closeErr != nil {
+		_ = os.Remove(destination)
+	}
 	if writeErr != nil {
 		return nil, writeErr
 	}
