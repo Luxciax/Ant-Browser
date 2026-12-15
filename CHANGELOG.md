@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 - 2026-12-15
+
+- 新增本地设备指纹模板库（SQLite Migration 23），支持按需导入并自动清洗、分池（P0 Windows Chromium / P1 跨平台 / 排除池）与去重管理本地 Kameleo K1、MoreLogin M1/M2 及 Clearcote 原生设备档案，仓库本身不内置任何第三方模板数据。
+- 新增模板自动清洗与一致性校验器：自动剥离 Windows 模板中混入的 Apple/macOS 字体、修复采集机 `1707x960@1.5` 屏幕泄露、排除 `SwiftShader` 等软件渲染 GPU 模板、按当前 Chromium 内核主版本对齐 UA/UA-CH 避免跨版本漂移。
+- 新增双内核指纹编译器与三档防风控预设（注册静默 `registration_stealth` / 均衡日常 `balanced` / 高隔离噪声 `high_isolation`）：Clearcote 内核完整编译设备档案并透传原生 TLS/配额/噪声/GPU 保真开关；`fingerprint-chromium` 内核透明映射受支持参数、明确列出降级项，并对 `150.0.7871.186` 的 Canvas2D 崩溃边界进行启动参数防护。
+- 新增启动期代理-地理联动（时区 / WebRTC 出口 IP / 地理位置自动对齐当前代理节点）及 ServiceWorker 5 上下文实机一致性探测。
+- 严格老环境冻结（P0 Legacy Zero-Drift）：从 `v1.9.x / v2.0.0` 升级后，所有未手动重新绑定模板的存量环境保持 `launchArgs` 与既有 Clearcote 档案逐字节不变，零指纹漂移。
+- 编辑器新增「设备指纹模板库」面板：支持目录导入、P0/来源/GPU/去重/未用筛选、本机 GPU 亲和度推荐、一键随机分配未用模板与老环境改前二次确认。
+
 ## 2.0.0 - 2026-12-14
 
 - 新导入的 Clearcote 设备档案会检查文件结构和基础字段类型。遇到已损坏的同名副本时保留原文件并提示错误。
