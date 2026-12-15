@@ -36,9 +36,6 @@ jobs:
       - name: Go vet
         run: go vet ./backend/... ./internal/... ./tools/...
 
-      - name: Compile all Go packages
-        run: go test -run '^$' -p=1 ./...
-
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -50,3 +47,6 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+      - name: Compile all Go packages
+        run: go test -run '^$' -p=1 ./...
