@@ -1,23 +1,23 @@
-name: Publish Windows 2.1.0
+name: Publish Windows 2.2.0
 
 on:
   push:
-    branches: [release/2.1.0]
+    branches: [release/2.2.0]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-windows-2.1.0
+  group: publish-windows-2.2.0
   cancel-in-progress: false
 
 env:
-  RELEASE_VERSION: 2.1.0
+  RELEASE_VERSION: 2.2.0
 
 jobs:
   build:
-    if: github.repository == 'Luxciax/Ant-Browser' && github.ref == 'refs/heads/release/2.1.0'
+    if: github.repository == 'Luxciax/Ant-Browser' && github.ref == 'refs/heads/release/2.2.0'
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -93,15 +93,15 @@ jobs:
           [IO.File]::WriteAllLines((Join-Path $output 'SHA256SUMS.txt'), $lines, [Text.UTF8Encoding]::new($false))
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-2.1.0
+          name: windows-2.2.0
           if-no-files-found: error
           path: |
-            publish/output/AntBrowser-Setup-2.1.0.exe
-            publish/output/AntBrowser-2.1.0-windows-amd64-portable.zip
+            publish/output/AntBrowser-Setup-2.2.0.exe
+            publish/output/AntBrowser-2.2.0-windows-amd64-portable.zip
             publish/output/SHA256SUMS.txt
 
   release:
-    if: github.ref == 'refs/heads/release/2.1.0'
+    if: github.ref == 'refs/heads/release/2.2.0'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -111,7 +111,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: windows-2.1.0
+          name: windows-2.2.0
           path: release-artifacts
       - name: Publish release
         env:
@@ -127,8 +127,8 @@ jobs:
             exit 1
           fi
           gh release create "v${RELEASE_VERSION}" \
-            release-artifacts/AntBrowser-Setup-2.1.0.exe \
-            release-artifacts/AntBrowser-2.1.0-windows-amd64-portable.zip \
+            release-artifacts/AntBrowser-Setup-2.2.0.exe \
+            release-artifacts/AntBrowser-2.2.0-windows-amd64-portable.zip \
             release-artifacts/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Ant Browser ${RELEASE_VERSION}" \
-            --notes-file publish/release-notes-2.1.0.md --latest
+            --notes-file publish/release-notes-2.2.0.md --latest

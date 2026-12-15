@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue)](https://github.com/Luxciax/Ant-Browser)
 [![Issues](https://img.shields.io/github/issues/Luxciax/Ant-Browser)](https://github.com/Luxciax/Ant-Browser/issues)
 
-当前源码版本：`2.1.0`
+当前源码版本：`2.2.0`
 
 完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
