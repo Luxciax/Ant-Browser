@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { importFingerprintProfile } from '../api/cores'
+import type { ApplyFingerprintTemplateResult } from '../api/fingerprintTemplates'
 import { Button, FormItem, Input, Select } from '../../../shared/components'
 import type { FingerprintConfig } from '../utils/fingerprintSerializer'
 import { storedProfileIssue, getFingerprintAdapter, storeFingerprintConfig, type FingerprintBackend } from '../utils/fingerprintAdapters'
+import { FingerprintTemplateLibrarySection } from './FingerprintTemplateLibrarySection'
 
 export interface KernelFingerprintPanelProps {
+  profileId?: string
   value: string[]
   onChange: (args: string[]) => void
   backend: FingerprintBackend
+  onSwitchToClearcote?: () => void
 }
 
-export function KernelFingerprintPanel({ value, onChange, backend }: KernelFingerprintPanelProps) {
+export function KernelFingerprintPanel({ profileId, value, onChange, backend, onSwitchToClearcote }: KernelFingerprintPanelProps) {
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const issue = storedProfileIssue(value)
@@ -29,15 +33,28 @@ export function KernelFingerprintPanel({ value, onChange, backend }: KernelFinge
       ['colorDepth', '色深'], ['devicePixelRatio', 'DPR'], ['touchPoints', '触控点（0 表示无触控）'], ['gpuVendor', 'GPU Vendor'], ['gpuRenderer', 'GPU Renderer'],
     )
   }
+  const handleTemplateApplied = (result: ApplyFingerprintTemplateResult) => {
+    if (result.profile?.fingerprintArgs) {
+      onChange(result.profile.fingerprintArgs)
+    }
+  }
   const validation = adapter.validate(config)
   return <div className="space-y-4">
     <p className="text-sm">指纹内核：<strong>{backend === 'clearcote' ? 'Clearcote' : '普通 Chromium'}</strong></p>
+    {backend === 'clearcote' && (
+      <FingerprintTemplateLibrarySection
+        profileId={profileId}
+        backend={backend}
+        onApplied={handleTemplateApplied}
+        onSwitchToClearcote={onSwitchToClearcote}
+      />
+    )}
     {backend === 'clearcote' && <>
       <FormItem label="指纹生成方式"><Select aria-label="指纹生成方式" value={config.mode || 'auto'} options={[{ value: 'auto', label: '自动 Persona' }, { value: 'profile', label: '导入真实设备 Profile' }, { value: 'manual', label: '高级手动' }]} onChange={event => update({ mode: event.target.value as FingerprintConfig['mode'] })} /></FormItem>
       <p className="text-sm text-[var(--color-text-muted)]">自动模式下不使用设备档案。Seed 留空时按实例 ID 生成。</p>
     </>}
     {backend === 'generic-chromium' && <p className="text-sm text-[var(--color-text-muted)]">当前内核不支持原生指纹伪装。可在内核管理中修改指纹后端。</p>}
-    {backend === 'clearcote' && config.mode !== 'auto' && <FormItem label="真实设备 Profile" hint="仅支持 Clearcote 设备档案，不支持直接导入研究模板。文件保存后仍需验证实际生效情况。">
+    {backend === 'clearcote' && config.mode !== 'auto' && <FormItem label="真实设备 Profile" hint="支持 Clearcote 官方设备档案，并自动清洗转换单个 Kameleo K1 / MoreLogin M1 / M2 模板。">
       <div className="flex items-center gap-3"><Button disabled={importing} onClick={async () => {
         setImportError(''); setImporting(true)
         try { const result = await importFingerprintProfile(); if (result) update({ fingerprintProfile: { source: 'file', filePath: result.filePath } }) }

@@ -325,6 +325,63 @@ var migrations = []migration{
 		},
 	},
 	{version: 22, desc: "Reconcile fingerprint backends, environment identities and legacy network defaults"},
+	{
+		version: 23,
+		desc:    "设备指纹模板库与实例 Persona 绑定（严格增量，保留旧实例零漂移）",
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS fingerprint_templates (
+				template_id TEXT PRIMARY KEY,
+				source_product TEXT NOT NULL DEFAULT '',
+				format TEXT NOT NULL DEFAULT '',
+				pool TEXT NOT NULL DEFAULT '',
+				os_family TEXT NOT NULL DEFAULT '',
+				os_version TEXT NOT NULL DEFAULT '',
+				browser_brand TEXT NOT NULL DEFAULT '',
+				browser_major INTEGER NOT NULL DEFAULT 0,
+				cpu_cores INTEGER NOT NULL DEFAULT 0,
+				device_memory REAL NOT NULL DEFAULT 0,
+				screen_width INTEGER NOT NULL DEFAULT 0,
+				screen_height INTEGER NOT NULL DEFAULT 0,
+				scale_factor REAL NOT NULL DEFAULT 1,
+				gpu_vendor TEXT NOT NULL DEFAULT '',
+				gpu_renderer TEXT NOT NULL DEFAULT '',
+				gpu_vendor_family TEXT NOT NULL DEFAULT '',
+				fonts_count INTEGER NOT NULL DEFAULT 0,
+				core_signature TEXT NOT NULL DEFAULT '',
+				exclude_reason TEXT NOT NULL DEFAULT '',
+				compiled_profile_path TEXT NOT NULL DEFAULT '',
+				persona_json TEXT NOT NULL DEFAULT '',
+				sanitize_report_json TEXT NOT NULL DEFAULT '',
+				imported_at TEXT NOT NULL DEFAULT '',
+				updated_at TEXT NOT NULL DEFAULT ''
+			)`,
+			`CREATE INDEX IF NOT EXISTS idx_fingerprint_templates_pool_os
+				ON fingerprint_templates (pool, os_family)`,
+			`CREATE INDEX IF NOT EXISTS idx_fingerprint_templates_gpu_family
+				ON fingerprint_templates (gpu_vendor_family)`,
+			`CREATE INDEX IF NOT EXISTS idx_fingerprint_templates_core_sig
+				ON fingerprint_templates (core_signature)`,
+			`CREATE TABLE IF NOT EXISTS browser_profile_persona_bindings (
+				profile_id TEXT PRIMARY KEY,
+				template_id TEXT NOT NULL DEFAULT '',
+				preset TEXT NOT NULL DEFAULT 'legacy_passthrough',
+				compiled_profile_path TEXT NOT NULL DEFAULT '',
+				proxy_geo_sync_json TEXT NOT NULL DEFAULT '{}',
+				custom_overrides_json TEXT NOT NULL DEFAULT '{}',
+				lock_template_version INTEGER NOT NULL DEFAULT 0 CHECK(lock_template_version IN (0,1)),
+				preserve_host_gpu INTEGER NOT NULL DEFAULT 0 CHECK(preserve_host_gpu IN (0,1)),
+				updated_at TEXT NOT NULL DEFAULT ''
+			)`,
+			`CREATE INDEX IF NOT EXISTS idx_browser_profile_persona_bindings_template_id
+				ON browser_profile_persona_bindings (template_id)`,
+			`CREATE TRIGGER IF NOT EXISTS trg_browser_profile_persona_bindings_delete
+				AFTER DELETE ON browser_profiles
+				FOR EACH ROW
+				BEGIN
+					DELETE FROM browser_profile_persona_bindings WHERE profile_id = OLD.profile_id;
+				END`,
+		},
+	},
 	// ── 新版本在此追加，格式：
 	// {
 	//     version: 4,

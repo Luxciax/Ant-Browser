@@ -30,8 +30,8 @@ export function serializeClearcote(config: FingerprintConfig): string[] {
   if (resolution) args.push(`--window-size=${resolution}`)
   if (config.webrtcPolicy === 'disable_non_proxied_udp') args.push('--disable-non-proxied-udp')
   else if (config.webrtcPolicy) args.push(`--webrtc-ip-handling-policy=${config.webrtcPolicy}`)
-  // Known fingerprint switches are exclusively owned by this adapter.
-  return [...args, ...(config.unknownArgs || []).filter(arg => !/^--(?:ant-|fingerprint|disable-spoofing)/.test(arg))]
+  // Known fingerprint switches are exclusively owned by this adapter, while preserving Clearcote v2.1 coherence flags.
+  return [...args, ...(config.unknownArgs || []).filter(arg => /^--(?:fingerprint-tls-profile=|storage-quota=|disable-fingerprint-noise|disable-canvas-noise|disable-gpu-fingerprint|disable-gpu-string-spoof|disable-quic)/.test(arg) || !/^--(?:ant-|fingerprint|disable-spoofing)/.test(arg))]
 }
 
 export function deserializeClearcote(args: string[]): FingerprintConfig {

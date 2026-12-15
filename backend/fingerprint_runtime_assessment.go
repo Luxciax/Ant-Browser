@@ -76,8 +76,22 @@ func assessFingerprintRuntime(r BrowserFingerprintRuntimeInfo, e BrowserFingerpr
 	}
 	checkContext("Iframe", r.Iframe)
 	checkContext("SharedWorker", r.SharedWorker)
-	if r.ServiceWorker.Applicable && !r.ServiceWorker.Executed {
-		verificationGaps = append(verificationGaps, "ServiceWorker 适用但没有受控探测端点，未执行跨上下文断言")
+	if r.ServiceWorker.Applicable {
+		if !r.ServiceWorker.Executed {
+			verificationGaps = append(verificationGaps, "ServiceWorker 适用但没有受控探测端点，未执行跨上下文断言")
+		} else {
+			checkContext("ServiceWorker", &BrowserFingerprintWorkerInfo{
+				Applicable:          r.ServiceWorker.Applicable,
+				Executed:            r.ServiceWorker.Executed,
+				Language:            r.ServiceWorker.Language,
+				Languages:           r.ServiceWorker.Languages,
+				Timezone:            r.ServiceWorker.Timezone,
+				HardwareConcurrency: r.ServiceWorker.HardwareConcurrency,
+				Platform:            r.ServiceWorker.Platform,
+				UserAgent:           r.ServiceWorker.UserAgent,
+				Error:               r.ServiceWorker.Error,
+			})
+		}
 	}
 	if len(issues) > 0 {
 		return "mismatch", issues

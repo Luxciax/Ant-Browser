@@ -13,6 +13,8 @@ const clearcoteConfigArg = "--ant-clearcote-config="
 type clearcoteStoredConfig struct {
 	Values             map[string]json.RawMessage `json:"-"`
 	Mode               string                     `json:"mode"`
+	Preset             string                     `json:"preset,omitempty"`
+	OmitAutoSeed       bool                       `json:"omitAutoSeed,omitempty"`
 	FingerprintProfile *struct {
 		Source   string `json:"source"`
 		FilePath string `json:"filePath"`
@@ -49,7 +51,7 @@ func (fingerprintChromiumKernelAdapter) launchPlan(id string, args []string, ver
 	filtered := make([]string, 0, len(args))
 	for _, arg := range args {
 		key := browserFingerprintArgKey(arg)
-		if strings.HasPrefix(key, "--ant-") || key == "--fingerprint-profile" || key == "--fingerprint-max-touch-points" || key == "--fingerprint-device-pixel-ratio" || key == "--fingerprint-avail-width" || key == "--fingerprint-avail-height" || key == "--webrtc-ip" {
+		if strings.HasPrefix(key, "--ant-") || key == "--fingerprint-profile" || key == "--fingerprint-max-touch-points" || key == "--fingerprint-device-pixel-ratio" || key == "--fingerprint-avail-width" || key == "--fingerprint-avail-height" || key == "--webrtc-ip" || key == "--disable-fingerprint-noise" || key == "--disable-canvas-noise" || key == "--disable-gpu-string-spoof" || key == "--storage-quota" || key == "--fingerprint-tls-profile" {
 			continue
 		}
 		filtered = append(filtered, arg)
@@ -66,7 +68,7 @@ func (genericChromiumKernelAdapter) launchPlan(_ string, args []string, _ string
 	plan := browserFingerprintLaunchPlan{launchArgs: []string{}, rows: []BrowserFingerprintCapabilityRow{}, warnings: []string{"普通 Chromium 不提供原生指纹伪装"}}
 	for _, arg := range normalizeBrowserLanguageArgs(args) {
 		key := browserFingerprintArgKey(arg)
-		if strings.HasPrefix(key, "--ant-") || strings.HasPrefix(key, "--fingerprint") || key == "--disable-spoofing" || key == "--disable-gpu-fingerprint" || key == "--timezone" || key == "--webrtc-ip" {
+		if strings.HasPrefix(key, "--ant-") || strings.HasPrefix(key, "--fingerprint") || key == "--disable-spoofing" || key == "--disable-gpu-fingerprint" || key == "--disable-fingerprint-noise" || key == "--disable-canvas-noise" || key == "--disable-gpu-string-spoof" || key == "--storage-quota" || key == "--timezone" || key == "--webrtc-ip" {
 			continue
 		}
 		plan.launchArgs = append(plan.launchArgs, arg)
@@ -88,6 +90,9 @@ var clearcoteNativeArgLabels = map[string]string{
 	"--fingerprint-color-depth": "色深", "--fingerprint-device-pixel-ratio": "DPR", "--fingerprint-max-touch-points": "触控点",
 	"--fingerprint-gpu-vendor": "GPU Vendor", "--fingerprint-gpu-renderer": "GPU Renderer",
 	"--fingerprint-location": "地理位置", "--fingerprint-profile": "真实设备 Profile", "--webrtc-ip": "WebRTC IP",
+	"--disable-fingerprint-noise": "全表面噪声控制", "--disable-canvas-noise": "Canvas 噪声控制",
+	"--disable-gpu-fingerprint": "GPU 保真模式", "--disable-gpu-string-spoof": "GPU 字符串保真",
+	"--storage-quota": "存储配额", "--fingerprint-tls-profile": "TLS 网络画像", "--disable-quic": "禁用 QUIC",
 	"--lang": "语言", "--accept-lang": "语言列表", "--timezone": "时区", "--window-size": "窗口",
 	"--disable-non-proxied-udp": "WebRTC", "--webrtc-ip-handling-policy": "WebRTC",
 }
@@ -133,7 +138,7 @@ func (clearcoteKernelAdapter) launchPlan(id string, args []string, _ string) bro
 		return plan
 	}
 	args = normalizeBrowserLanguageArgs(restoreClearcoteArgs(args, stored))
-	if !browserArgsHaveFingerprintSeed(args) && id != "" {
+	if !stored.OmitAutoSeed && !browserArgsHaveFingerprintSeed(args) && id != "" {
 		plan.launchArgs = append(plan.launchArgs, fmt.Sprintf("--fingerprint=%d", browserFingerprintSeedForProfileID(id)))
 	}
 	if browserArgValue(args, "--fingerprint-brand") == "" {
@@ -158,7 +163,7 @@ func (clearcoteKernelAdapter) launchPlan(id string, args []string, _ string) bro
 		if browserLastArgIndexWithKey(args, key) != index {
 			continue
 		}
-		if !known && (strings.HasPrefix(key, "--fingerprint") || key == "--disable-spoofing" || key == "--disable-gpu-fingerprint") {
+		if !known && (strings.HasPrefix(key, "--fingerprint") || key == "--disable-spoofing" || key == "--disable-gpu-fingerprint" || key == "--disable-fingerprint-noise" || key == "--disable-canvas-noise" || key == "--disable-gpu-string-spoof") {
 			continue
 		}
 		plan.launchArgs = append(plan.launchArgs, arg)

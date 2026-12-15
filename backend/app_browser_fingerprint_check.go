@@ -53,9 +53,15 @@ type BrowserFingerprintRuntimeInfo struct {
 }
 
 type BrowserFingerprintContextStatus struct {
-	Applicable bool   `json:"applicable"`
-	Executed   bool   `json:"executed"`
-	Error      string `json:"error,omitempty"`
+	Applicable          bool     `json:"applicable"`
+	Executed            bool     `json:"executed"`
+	Language            string   `json:"language,omitempty"`
+	Languages           []string `json:"languages,omitempty"`
+	Timezone            string   `json:"timezone,omitempty"`
+	HardwareConcurrency int      `json:"hardwareConcurrency,omitempty"`
+	Platform            string   `json:"platform,omitempty"`
+	UserAgent           string   `json:"userAgent,omitempty"`
+	Error               string   `json:"error,omitempty"`
 }
 
 
@@ -335,15 +341,56 @@ func evaluateBrowserFingerprintRuntime(debugPort int) (BrowserFingerprintRuntime
       } catch(e) { finish({applicable:true,executed:false,error:'SharedWorker blocked or failed'}); }
     });
   }
-  function serviceWorkerInfo() {
+  async function serviceWorkerInfo() {
     var applicable = window.isSecureContext === true && navigator.serviceWorker != null;
     if (!applicable) return {applicable:false, executed:false, error:'ServiceWorker not applicable in this context'};
-    return {applicable:true, executed:false, error:'Controlled ServiceWorker probe endpoint required'};
+    return new Promise(function(resolve) {
+      var settled = false;
+      function done(val) { if (!settled) { settled = true; clearTimeout(guard); resolve(val); } }
+      var guard = setTimeout(function() { done({applicable:true, executed:false, error:'ServiceWorker probe timeout'}); }, 2000);
+      (async function() {
+        try {
+          var probeUrl = '/ant-sw-probe.js';
+          var head = await fetch(probeUrl, {cache:'no-store'});
+          if (!head || !head.ok) { done({applicable:true, executed:false, error:'Controlled ServiceWorker probe endpoint required'}); return; }
+          var reg = await navigator.serviceWorker.register(probeUrl, {scope:'/'});
+          var sw = reg.active || reg.waiting || reg.installing;
+          if (sw && sw.state !== 'activated') {
+            await new Promise(function(res) {
+              var timer = setTimeout(res, 1200);
+              sw.addEventListener('statechange', function() {
+                if (sw.state === 'activated' || sw.state === 'redundant') { clearTimeout(timer); res(); }
+              });
+            });
+          }
+          var target = reg.active || navigator.serviceWorker.controller;
+          if (!target) { done({applicable:true, executed:false, error:'ServiceWorker did not activate'}); return; }
+          var snapshot = await new Promise(function(res) {
+            var ch = new MessageChannel();
+            var timer = setTimeout(function() { res({applicable:true, executed:false, error:'ServiceWorker message timeout'}); }, 1200);
+            ch.port1.onmessage = function(ev) { clearTimeout(timer); res(ev.data); };
+            target.postMessage({type:'ant-fp-probe'}, [ch.port2]);
+          });
+          try { await reg.unregister(); } catch(e) {}
+          done(snapshot);
+        } catch (e) {
+          done({applicable:true, executed:false, error:'Controlled ServiceWorker probe endpoint required'});
+        }
+      })();
+    });
   }
-  var worker = await workerInfo();
+  async function mediaDeviceCountSafe() {
+    return Promise.race([mediaDeviceCount(), new Promise(function(r) { setTimeout(function() { r(0); }, 1000); })]);
+  }
+  async function audioHashSafe() {
+    return Promise.race([audioHash(), new Promise(function(r) { setTimeout(function() { r(''); }, 1500); })]);
+  }
   var iframe = await iframeInfo();
+  var worker = await workerInfo();
   var sharedWorker = await sharedWorkerInfo();
-  var serviceWorker = serviceWorkerInfo();
+  var serviceWorker = await serviceWorkerInfo();
+  var mediaCount = await mediaDeviceCountSafe();
+  var audioVal = await audioHashSafe();
   var gl = document.createElement('canvas').getContext('webgl') || document.createElement('canvas').getContext('experimental-webgl');
   var debug = gl && gl.getExtension('WEBGL_debug_renderer_info');
   return JSON.stringify({
@@ -358,7 +405,7 @@ func evaluateBrowserFingerprintRuntime(debugPort int) (BrowserFingerprintRuntime
     deviceMemory: navigator.deviceMemory || 0,
     maxTouchPoints: navigator.maxTouchPoints || 0,
     doNotTrack: navigator.doNotTrack || '',
-    mediaDeviceCount: await mediaDeviceCount(),
+    mediaDeviceCount: mediaCount,
     platform: navigator.platform || '',
     userAgent: navigator.userAgent || '',
     userAgentData: navigator.userAgentData ? JSON.stringify({brands: navigator.userAgentData.brands || [], mobile: navigator.userAgentData.mobile, platform: navigator.userAgentData.platform || ''}) : '',
@@ -376,7 +423,7 @@ func evaluateBrowserFingerprintRuntime(debugPort int) (BrowserFingerprintRuntime
     webglVendor: debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : '',
     webglRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '',
     canvasHash: canvasHash(),
-    audioHash: await audioHash(),
+    audioHash: audioVal,
     clientRectsHash: clientRectsHash(),
     plugins: Array.prototype.map.call(navigator.plugins || [], function (plugin) { return plugin.name || ''; })
   });

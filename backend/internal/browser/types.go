@@ -211,6 +211,8 @@ type Manager struct {
 	EnvironmentDAO EnvironmentIdentityDAO
 	NetworkPolicyDAO NetworkPolicyDAO
 	TemplateBindingDAO EnvironmentTemplateBindingDAO
+	FingerprintTemplateDAO FingerprintTemplateDAO
+	PersonaBindingDAO ProfilePersonaBindingDAO
 }
 
 // XrayBridge Xray 桥接进程

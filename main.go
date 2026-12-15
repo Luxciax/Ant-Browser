@@ -140,6 +140,46 @@ func (a *App) BackupListLocalBackups(directory string) ([]backend.BackupLocalHis
 	return a.App.BackupListLocalBackups(directory)
 }
 
+func (a *App) BrowserFingerprintTemplatePickAndImportDir() (*backend.FingerprintTemplateImportSummary, error) {
+	return a.App.BrowserFingerprintTemplatePickAndImportDir()
+}
+
+func (a *App) BrowserFingerprintTemplateImportDir(dir string) (*backend.FingerprintTemplateImportSummary, error) {
+	return a.App.BrowserFingerprintTemplateImportDir(dir)
+}
+
+func (a *App) BrowserFingerprintTemplateList(filter backend.FingerprintTemplateFilter) (*backend.FingerprintTemplateListResult, error) {
+	return a.App.BrowserFingerprintTemplateList(filter)
+}
+
+func (a *App) BrowserFingerprintTemplateStats() (backend.FingerprintTemplateStats, error) {
+	return a.App.BrowserFingerprintTemplateStats()
+}
+
+func (a *App) BrowserFingerprintTemplateDelete(templateID string) error {
+	return a.App.BrowserFingerprintTemplateDelete(templateID)
+}
+
+func (a *App) BrowserFingerprintTemplateClearAll() error {
+	return a.App.BrowserFingerprintTemplateClearAll()
+}
+
+func (a *App) BrowserProfileGetPersonaBinding(profileID string) (*backend.ProfilePersonaBindingView, error) {
+	return a.App.BrowserProfileGetPersonaBinding(profileID)
+}
+
+func (a *App) BrowserProfileClearPersonaBinding(profileID string) error {
+	return a.App.BrowserProfileClearPersonaBinding(profileID)
+}
+
+func (a *App) BrowserProfileApplyFingerprintTemplate(req backend.ApplyFingerprintTemplateRequest) (*backend.ApplyFingerprintTemplateResult, error) {
+	return a.App.BrowserProfileApplyFingerprintTemplate(req)
+}
+
+func (a *App) BrowserProfileAssignRandomTemplate(req backend.AssignRandomTemplateRequest) (*backend.ApplyFingerprintTemplateResult, error) {
+	return a.App.BrowserProfileAssignRandomTemplate(req)
+}
+
 func main() {
 	defer func() {
 		if recovered := recover(); recovered != nil {

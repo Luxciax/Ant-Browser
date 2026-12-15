@@ -155,6 +155,16 @@ func (a *App) prepareBrowserStartPlan(ctx context.Context, input browserStartInp
 		}
 		return nil, fmt.Errorf("实例启动失败：%w", err)
 	}
+	fingerprintLaunchArgs, err = a.applyActivePersonaLaunchPolicy(profile, input, effectiveProxy, fingerprintLaunchArgs)
+	if err != nil {
+		if releaseProxyBridge {
+			a.releaseProxyBridgeRef(acquiredProxyBridge)
+		}
+		profile.LastError = err.Error()
+		return nil, fmt.Errorf("实例启动失败：%w", err)
+	}
+	sanitizedProfileLaunchArgs = a.sanitizePersonaExtraLaunchArgs(profile, sanitizedProfileLaunchArgs)
+	sanitizedExtraLaunchArgs = a.sanitizePersonaExtraLaunchArgs(profile, sanitizedExtraLaunchArgs)
 	if err := browserStartContextError(ctx, "准备代理桥接"); err != nil {
 		if releaseProxyBridge {
 			a.releaseProxyBridgeRef(acquiredProxyBridge)

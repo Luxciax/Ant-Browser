@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"ant-chrome/backend/internal/persona"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -19,7 +20,9 @@ import (
 const maxFingerprintProfileBytes = 5 * 1024 * 1024
 
 type FingerprintProfileImportResult struct {
-	FilePath string `json:"filePath"`
+	FilePath      string `json:"filePath"`
+	ConvertedFrom string `json:"convertedFrom,omitempty"`
+	TemplateID    string `json:"templateId,omitempty"`
 }
 
 func readFingerprintProfile(path string) ([]byte, error) {
@@ -60,9 +63,12 @@ func validateProfileImport(raw []byte) error {
 	if err := json.Unmarshal(raw, &fields); err != nil || len(fields) == 0 {
 		return fmt.Errorf("设备档案不能为空")
 	}
-	if fields["template_id"] != nil || fields["templates"] != nil ||
+	if fields["templates"] != nil {
+		return fmt.Errorf("不支持将模板目录汇总文件直接导入为单个设备档案，请使用模板库目录导入功能")
+	}
+	if fields["template_id"] != nil ||
 		(fields["schema_version"] != nil && (fields["fixed"] != nil || fields["flags_preview"] != nil)) {
-		return fmt.Errorf("不支持直接导入研究模板或模板目录，请选择 Clearcote 设备档案")
+		return fmt.Errorf("检测到研究模板格式，请通过自动转换导入通道处理")
 	}
 	recognized := false
 	for _, key := range []string{"navigator", "screen"} {
@@ -144,8 +150,33 @@ func (a *App) importFingerprintProfileFile(sourcePath string) (*FingerprintProfi
 	if err != nil {
 		return nil, err
 	}
+	convertedFrom := ""
+	templateID := ""
 	if err = validateProfileImport(raw); err != nil {
-		return nil, err
+		// Automatically sanitize & compile supported K1/M1/M2 single templates into Clearcote Profile JSON.
+		if p, parseErr := persona.ParseTemplateBytes(raw, filepath.Base(sourcePath)); parseErr == nil {
+			if p.Pool == persona.PoolExcluded {
+				return nil, fmt.Errorf("该模板属于排除池（%s），无法导入桌面 Chromium 内核", p.ExcludeReason)
+			}
+			clean, _ := persona.Sanitize(p, persona.SanitizeOptions{TrimWhitespace: true, CoreMajor: 150})
+			vres := persona.Validate(clean, persona.ValidateOptions{CoreMajor: 150})
+			if !vres.OK {
+				return nil, fmt.Errorf("模板清洗后仍存在一致性错误：%s", vres.Errors[0].Message)
+			}
+			compiled, compErr := persona.CompileClearcote(clean, persona.CompileOptions{
+				Preset:        persona.PresetBalanced,
+				CoreMajor:     150,
+				HostGPUVendor: detectHostGPUVendor(),
+			})
+			if compErr != nil {
+				return nil, fmt.Errorf("模板转换为 Clearcote 设备档案失败: %w", compErr)
+			}
+			raw = compiled.ProfileJSON
+			convertedFrom = string(clean.Format)
+			templateID = clean.TemplateID
+		} else {
+			return nil, err
+		}
 	}
 	if _, err = encodeFingerprintProfileBytes(raw); err != nil {
 		return nil, err
@@ -165,7 +196,7 @@ func (a *App) importFingerprintProfileFile(sourcePath string) (*FingerprintProfi
 		if readErr != nil || !bytes.Equal(existing, raw) {
 			return nil, fmt.Errorf("已有设备档案内容异常，未覆盖原文件")
 		}
-		return &FingerprintProfileImportResult{FilePath: destination}, nil
+		return &FingerprintProfileImportResult{FilePath: destination, ConvertedFrom: convertedFrom, TemplateID: templateID}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -184,7 +215,7 @@ func (a *App) importFingerprintProfileFile(sourcePath string) (*FingerprintProfi
 	if closeErr != nil {
 		return nil, closeErr
 	}
-	return &FingerprintProfileImportResult{FilePath: destination}, nil
+	return &FingerprintProfileImportResult{FilePath: destination, ConvertedFrom: convertedFrom, TemplateID: templateID}, nil
 }
 
 func (a *App) BrowserFingerprintProfileImport() (*FingerprintProfileImportResult, error) {

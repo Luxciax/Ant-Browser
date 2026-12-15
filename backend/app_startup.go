@@ -172,6 +172,8 @@ func (a *App) startupInitManagers(cfg *config.Config, db *database.DB) {
 	a.browserMgr.EnvironmentDAO = browser.NewSQLiteEnvironmentIdentityDAO(conn)
 	a.browserMgr.NetworkPolicyDAO = browser.NewSQLiteNetworkPolicyDAO(conn)
 	a.browserMgr.TemplateBindingDAO = browser.NewSQLiteEnvironmentTemplateBindingDAO(conn)
+	a.browserMgr.FingerprintTemplateDAO = browser.NewSQLiteFingerprintTemplateDAO(conn)
+	a.browserMgr.PersonaBindingDAO = browser.NewSQLiteProfilePersonaBindingDAO(conn)
 
 	a.migrateToSQLite()
 

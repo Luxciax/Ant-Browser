@@ -1,4 +1,6 @@
 import { KernelFingerprintPanel } from '../../modules/browser/components/KernelFingerprintPanel'
+import { FingerprintTemplateLibrarySection } from '../../modules/browser/components/FingerprintTemplateLibrarySection'
+import type { ApplyFingerprintTemplateResult } from '../../modules/browser/api/fingerprintTemplates'
 import { storedProfileIssue, type FingerprintBackend } from '../../modules/browser/utils/fingerprintAdapters'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, HelpCircle, RefreshCw } from 'lucide-react'
@@ -18,9 +20,11 @@ import { FINGERPRINT_CAPABILITIES, FINGERPRINT_PERSONAS, capabilityModeLabel } f
 import { FishConfirm, FishModal, FishSwitch } from './FishFormPrimitives'
 
 interface FishFingerprintEditorProps {
+  profileId?: string
   backend?: FingerprintBackend
   value: string[]
   onChange: (args: string[]) => void
+  onSwitchToClearcote?: () => void
 }
 
 const BRAND_OPTIONS = ['', 'Chrome', 'Edge', 'Opera', 'Vivaldi']
@@ -71,7 +75,7 @@ function FishField({ label, children, hint }: { label: string; children: React.R
   return <div className="fish-field"><label>{label}</label>{children}{hint ? <small>{hint}</small> : null}</div>
 }
 
-function LegacyFishFingerprintEditor({ value, onChange }: FishFingerprintEditorProps) {
+function LegacyFishFingerprintEditor({ profileId, value, onChange, onSwitchToClearcote }: FishFingerprintEditorProps) {
   const [config, setConfig] = useState<FingerprintConfig>(() => deserialize(value))
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -108,8 +112,20 @@ function LegacyFishFingerprintEditor({ value, onChange }: FishFingerprintEditorP
   const advancedText = serialize(config).join('\n')
   const validationTone = validation.valid ? (validation.issues.some((issue) => issue.level === 'warning') ? 'warn' : 'ok') : 'error'
 
+  const handleTemplateApplied = (result: ApplyFingerprintTemplateResult) => {
+    if (result.profile?.fingerprintArgs) {
+      onChange(result.profile.fingerprintArgs)
+    }
+  }
+
   return (
     <div className="fish-fingerprint-editor">
+      <FingerprintTemplateLibrarySection
+        profileId={profileId}
+        backend="fingerprint-chromium"
+        onApplied={handleTemplateApplied}
+        onSwitchToClearcote={onSwitchToClearcote}
+      />
       <div className={`fish-validation ${validationTone}`}>
         <strong>{validation.valid ? (validation.issues.some((issue) => issue.level === 'warning') ? '配置可用，有提示' : '配置有效') : '配置需要修正'}</strong>
         {validation.issues.length > 0 ? <div>{validation.issues.slice(0, 4).map((issue, index) => <span key={`${issue.level}-${index}`}>{issue.message}</span>)}{validation.issues.length > 4 ? <span>还有 {validation.issues.length - 4} 项，请在高级模式中检查。</span> : null}</div> : null}

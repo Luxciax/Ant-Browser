@@ -11,10 +11,10 @@ func TestPhaseFiveProfileImportSafety(t *testing.T) {
 	app := NewApp(t.TempDir())
 	path := filepath.Join(t.TempDir(), "synthetic.json")
 	cases := []struct{ name, raw, message string }{
-		{"catalog", `{"templates":[]}`, "研究模板"},
+		{"catalog", `{"templates":[]}`, "模板目录"},
 		{"K1", `{"template_id":"synthetic-k","schema_version":1,"screen":{"width":1920}}`, "研究模板"},
 		{"M1", `{"schema_version":1,"fixed":{},"field_class":{}}`, "研究模板"},
-		{"M2", `{"template_id":"synthetic-m","fixed":{},"special":{}}`, "研究模板"},
+		{"M2", `{"template_id":"synthetic-m","fixed":{},"special":{}}`, "排除池"},
 		{"invalid-number", `{"hardware_concurrency":1.5}`, "正整数"},
 		{"invalid-type", `{"screen":{"width":"1920"}}`, "正整数"},
 		{"unknown", `{"unrelated":true}`, "无法识别"},

@@ -19,6 +19,7 @@ type ProxyLocationResolveResult struct {
 	City       string                `json:"city"`
 	Timezone   string                `json:"timezone"`
 	Lang       string                `json:"lang"`
+	Location   string                `json:"location,omitempty"`
 	Health     *ProxyIPHealthResult  `json:"health,omitempty"`
 	Alternates []ProxyLocationOption `json:"alternates,omitempty"`
 	ResolvedAt string                `json:"resolvedAt"`
@@ -104,6 +105,13 @@ func (a *App) cachedProxyIPHealthResult(proxyId string) (ProxyIPHealthResult, bo
 func buildProxyLocationResolveResult(proxyId string, health ProxyIPHealthResult, source string, resolvedAt string) ProxyLocationResolveResult {
 	countryCode := resolveProxyLocationCountryCode(health)
 	option := resolveProxyLocationOption(countryCode, health.Country, health.City)
+	if rawTZ := extractRawTimezone(health.RawData); rawTZ != "" {
+		option.Timezone = rawTZ
+	}
+	if option.Lang == "" && option.Timezone != "" {
+		option.Lang = "en-US"
+	}
+	location := extractRawLatLon(health.RawData)
 	ok := health.Ok && option.Timezone != "" && option.Lang != ""
 	result := ProxyLocationResolveResult{
 		ProxyId:    proxyId,
@@ -116,6 +124,7 @@ func buildProxyLocationResolveResult(proxyId string, health ProxyIPHealthResult,
 		City:       health.City,
 		Timezone:   option.Timezone,
 		Lang:       option.Lang,
+		Location:   location,
 		Health:     &health,
 		ResolvedAt: resolvedAt,
 	}
@@ -124,6 +133,49 @@ func buildProxyLocationResolveResult(proxyId string, health ProxyIPHealthResult,
 		result.Alternates = defaultProxyLocationOptions()
 	}
 	return result
+}
+
+func extractRawTimezone(raw map[string]any) string {
+	if raw == nil {
+		return ""
+	}
+	for _, key := range []string{"timezone", "time_zone", "tz"} {
+		if v := strings.TrimSpace(mapString(raw, key)); strings.Contains(v, "/") {
+			return v
+		}
+		if nested, ok := raw[key].(map[string]any); ok {
+			for _, sub := range []string{"id", "name", "timezone"} {
+				if v := strings.TrimSpace(mapString(nested, sub)); strings.Contains(v, "/") {
+					return v
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func extractRawLatLon(raw map[string]any) string {
+	if raw == nil {
+		return ""
+	}
+	if loc := strings.TrimSpace(mapString(raw, "loc")); strings.Contains(loc, ",") {
+		return loc
+	}
+	lat := strings.TrimSpace(mapString(raw, "lat"))
+	if lat == "" {
+		lat = strings.TrimSpace(mapString(raw, "latitude"))
+	}
+	lon := strings.TrimSpace(mapString(raw, "lon"))
+	if lon == "" {
+		lon = strings.TrimSpace(mapString(raw, "lng"))
+	}
+	if lon == "" {
+		lon = strings.TrimSpace(mapString(raw, "longitude"))
+	}
+	if lat != "" && lon != "" {
+		return lat + "," + lon
+	}
+	return ""
 }
 
 func resolveProxyLocationOption(countryCode string, country string, city string) ProxyLocationOption {

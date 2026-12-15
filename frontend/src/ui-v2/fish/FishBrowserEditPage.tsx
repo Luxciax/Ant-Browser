@@ -226,7 +226,7 @@ export function FishBrowserEditPage() {
 
           <section className="fish-panel">
             <div className="fish-panel-head"><div><strong>指纹配置</strong><span>保持身份、定位、设备与防泄漏策略一致。</span></div><div className="fish-panel-actions"><button className="fish-icon-btn" type="button" title="版本适配矩阵" onClick={() => setMatrixOpen(true)}><HelpCircle size={16} strokeWidth={1.8} /></button><button className="fish-btn" type="button" disabled={isCreate || fingerprintPageOpening} onClick={() => void handleOpenFingerprintPage()}>{fingerprintPageOpening ? '打开中' : '浏览器内检测'}</button><button className="fish-btn" type="button" disabled={isCreate || fingerprintChecking} onClick={() => void handleFingerprintCheck()}><ShieldCheck size={16} strokeWidth={1.8} />{fingerprintChecking ? '自测中' : '自测当前实例'}</button></div></div>
-            <div className="fish-panel-body"><FishFingerprintEditor backend={resolveFingerprintBackend(cores, formData.coreId)} value={formData.fingerprintArgs} onChange={(args) => change('fingerprintArgs', args)} /></div>
+            <div className="fish-panel-body"><FishFingerprintEditor profileId={isCreate ? undefined : id} backend={resolveFingerprintBackend(cores, formData.coreId)} value={formData.fingerprintArgs} onChange={(args) => change('fingerprintArgs', args)} onSwitchToClearcote={() => { const cc = cores.find((c) => c.fingerprintBackend === 'clearcote'); if (cc) { change('coreId', cc.coreId); toast.success(`已切换至 Clearcote 内核：${cc.coreName}`) } else { toast.error('未找到 Clearcote 内核，请先在内核管理中下载或导入 Clearcote') } }} /></div>
           </section>
 
           <section className="fish-collapsible fish-launch-collapsible">
