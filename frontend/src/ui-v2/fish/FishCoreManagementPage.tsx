@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, FolderOpen, MoreHorizontal, Pencil, Plus, RefreshCw, ScanSearch, Search, Settings2, Star, Trash2, Upload } from 'lucide-react'
+import {
+  ArrowsClockwise,
+  Cpu,
+  DotsThree,
+  DownloadSimple,
+  FolderOpen,
+  GearSix,
+  MagnifyingGlass,
+  PencilSimple,
+  Plus,
+  Scan,
+  Star,
+  Trash,
+  UploadSimple,
+} from './AppIcons'
 import { toast } from '../../shared/components'
 import type { BrowserCore, BrowserCoreExtended, BrowserCoreInput, BrowserCoreValidateResult, BrowserProxy, BrowserSettings } from '../../modules/browser/types'
 import {
@@ -257,33 +271,185 @@ export function FishCoreManagementPage() {
     } catch (error) { toast.error(error instanceof Error ? error.message : '启动下载失败'); setDownloadProgress(null) }
   }
 
-  return <div className="fish-content fish-core-content">
-    <section className="fish-core-hero"><div><span className="fish-eyebrow">内核与指纹</span><h1>内核与指纹</h1><p>管理 Chrome 内核与浏览器默认基线。</p></div><button className="fish-btn primary" type="button" onClick={openDownload}><Download size={16} strokeWidth={1.8} />下载内核</button></section>
+  return (
+    <div className="bp-content" onClick={() => setRowMenuId(null)}>
+      <section className="bp-hero">
+        <div>
+          <h1>
+            内核管理
+            <em>{displayList.length}</em>
+          </h1>
+          <p>管理 Clearcote / Fingerprint-Chromium 双内核路径、版本检测与全局启动基线。</p>
+        </div>
+        <div className="bp-kpi-strip">
+          <div className="bp-kpi-pill"><span>已配置内核</span><strong>{displayList.length}</strong></div>
+          <div className="bp-kpi-pill sage"><span>路径有效</span><strong>{validCount}</strong></div>
+          <div className="bp-kpi-pill"><span>默认内核</span><strong>{defaultCore?.coreName || '—'}</strong></div>
+          <div className="bp-kpi-pill"><span>关联实例</span><strong>{instanceCount}</strong></div>
+          <button className="bp-btn primary" type="button" onClick={openDownload}>
+            <DownloadSimple size={15} weight="bold" />
+            下载内核
+          </button>
+        </div>
+      </section>
 
-    <section className="fish-core-health-strip"><div><span>已配置内核</span><strong>{displayList.length}</strong></div><div><span>路径有效</span><strong>{validCount}</strong></div><div><span>默认内核</span><strong>{defaultCore?.coreName || '—'}</strong></div><div><span>使用实例</span><strong>{instanceCount}</strong></div></section>
+      <section className="bp-surface" style={{ marginBottom: 16 }}>
+        <div className="bp-surface-head">
+          <div className="bp-surface-head-title">
+            <strong>全局浏览器基线</strong>
+            <span>实例未单独覆盖时默认沿用以下目录、启动策略与参数。</span>
+          </div>
+          <button className="bp-btn sm" type="button" onClick={openSettings}>
+            <GearSix size={15} weight="duotone" />
+            编辑基线
+          </button>
+        </div>
+        <div className="bp-surface-body">
+          <div className="bp-kv-grid">
+            <div className="bp-kv-tile"><span>用户数据根目录</span><strong>{settings.userDataRoot || '—'}</strong></div>
+            <div className="bp-kv-tile"><span>轻启动</span><strong>{settings.lightStartEnabled ? '开启' : '关闭'}</strong></div>
+            <div className="bp-kv-tile"><span>恢复历史标签</span><strong>{settings.restoreLastSession ? '开启' : '关闭'}</strong></div>
+            <div className="bp-kv-tile"><span>就绪超时</span><strong>{settings.startReadyTimeoutMs} ms</strong></div>
+            <div className="bp-kv-tile"><span>稳定窗口</span><strong>{settings.startStableWindowMs} ms</strong></div>
+          </div>
+          <div className="bp-grid-3">
+            <div className="bp-kv-tile"><span>默认启动页面</span><strong>{compactList(settings.defaultStartUrls)}</strong></div>
+            <div className="bp-kv-tile"><span>默认指纹参数</span><strong>{compactList(settings.defaultFingerprintArgs)}</strong></div>
+            <div className="bp-kv-tile"><span>默认启动参数</span><strong>{compactList(settings.defaultLaunchArgs)}</strong></div>
+          </div>
+        </div>
+      </section>
 
-    <section className="fish-core-baseline">
-      <div className="fish-core-section-head"><div><span className="fish-eyebrow">全局浏览器基线</span><strong>实例未单独覆盖时使用这些默认值</strong></div><button className="fish-btn" type="button" onClick={openSettings}><Settings2 size={16} strokeWidth={1.8} />编辑基线</button></div>
-      <div className="fish-core-baseline-grid"><div><span>用户数据根目录</span><strong>{settings.userDataRoot || '—'}</strong></div><div><span>轻启动</span><strong>{settings.lightStartEnabled ? '开启' : '关闭'}</strong></div><div><span>恢复历史标签</span><strong>{settings.restoreLastSession ? '开启' : '关闭'}</strong></div><div><span>就绪超时</span><strong>{settings.startReadyTimeoutMs} ms</strong></div><div><span>稳定窗口</span><strong>{settings.startStableWindowMs} ms</strong></div></div>
-      <div className="fish-core-baseline-lines"><div><span>默认启动页面</span><strong>{compactList(settings.defaultStartUrls)}</strong></div><div><span>默认指纹参数</span><strong>{compactList(settings.defaultFingerprintArgs)}</strong></div><div><span>默认启动参数</span><strong>{compactList(settings.defaultLaunchArgs)}</strong></div></div>
-    </section>
+      {importProgress ? (
+        <div className="bp-banner sage" style={{ marginBottom: 14 }}>
+          <span>{importProgress.message}</span>
+          <strong className="mono">{Math.max(0, Math.min(100, importProgress.progress))}%</strong>
+        </div>
+      ) : null}
 
-    {importProgress ? <div className="fish-core-import-progress"><span>{importProgress.message}</span><strong>{Math.max(0, Math.min(100, importProgress.progress))}%</strong></div> : null}
+      <div className="bp-filter-bar">
+        <label className="bp-search">
+          <MagnifyingGlass size={15} weight="regular" />
+          <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索内核名称、版本号或可执行文件路径…" />
+        </label>
+        <button className="bp-btn" type="button" disabled={scanning} onClick={() => void handleScan()}>
+          <Scan size={15} weight="duotone" />{scanning ? '扫描中…' : '扫描内核'}
+        </button>
+        <button className="bp-btn" type="button" disabled={importing} onClick={() => void handleImport()}>
+          <UploadSimple size={15} weight="duotone" />{importing ? '导入中…' : '导入本地'}
+        </button>
+        <button className="bp-icon-btn" type="button" title="刷新" onClick={() => void loadData()}>
+          <ArrowsClockwise size={15} weight="regular" />
+        </button>
+        <span className="fish-spacer" />
+        <button className="bp-btn" type="button" onClick={openAdd}>
+          <Plus size={14} weight="bold" />新增内核
+        </button>
+      </div>
 
-    <section className="fish-core-toolbar"><div className="fish-search fish-core-search"><Search size={16} strokeWidth={1.8} /><input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索内核名称、版本或路径" /></div><button className="fish-btn" type="button" disabled={scanning} onClick={() => void handleScan()}><ScanSearch size={16} strokeWidth={1.8} />{scanning ? '扫描中' : '扫描内核'}</button><button className="fish-btn" type="button" disabled={importing} onClick={() => void handleImport()}><Upload size={16} strokeWidth={1.8} />{importing ? '导入中' : '导入本地'}</button><button className="fish-btn" type="button" onClick={() => void loadData()}><RefreshCw size={16} strokeWidth={1.8} />刷新</button><span className="fish-spacer" /><button className="fish-btn" type="button" onClick={openAdd}><Plus size={16} strokeWidth={1.8} />新增内核</button></section>
+      {loading ? (
+        <div className="bp-empty">
+          <strong>正在读取内核列表</strong>
+          <span>正在校验本地内核路径、Chrome 版本及关联实例数…</span>
+        </div>
+      ) : filteredRows.length === 0 ? (
+        <div className="bp-empty">
+          <strong>{keyword ? '没有匹配的内核' : '尚未配置浏览器内核'}</strong>
+          <span>{keyword ? '换一个关键词，或清空搜索框。' : '点击右上角「下载内核」，或扫描 / 导入本地 Chrome 内核。'}</span>
+        </div>
+      ) : (
+        <div className="bp-deck">
+          {filteredRows.map((row, idx) => {
+            const tone = `t${(idx % 3) + 1}`
+            return (
+              <article key={row.coreId} className="bp-id-card" style={{ cursor: 'default' }}>
+                <div className="bp-id-top">
+                  <div className={`bp-emblem ${tone}`}>
+                    <Cpu size={18} weight="duotone" />
+                    <span className={`bp-emblem-dot ${row.pathValid ? 'running' : 'error'}`} />
+                  </div>
+                  <div className="bp-id-title-wrap">
+                    <div className="bp-id-title-row">
+                      <strong title={row.coreName}>{row.coreName}</strong>
+                      {row.isDefault ? <span className="bp-pill accent">默认</span> : null}
+                      <span className={`bp-pill ${row.pathValid ? 'sage' : 'danger'}`}>{row.pathValid ? '有效' : '无效'}</span>
+                    </div>
+                    <div className="bp-id-sub">
+                      <span className="mono">{row.fingerprintBackend || 'fingerprint-chromium'}</span>
+                      <span>·</span>
+                      <span className="mono">{row.chromeVersion ? `Chrome ${row.chromeVersion}` : '版本未识别'}</span>
+                    </div>
+                  </div>
+                </div>
 
-    <section className="fish-core-list">
-      {loading ? <div className="fish-data-empty"><strong>正在读取内核</strong><span>验证路径并读取 Chrome 版本与实例占用。</span></div> : filteredRows.length ? filteredRows.map((row) => <article className="fish-core-row" key={row.coreId}>
-        <div className="fish-core-name"><span className={`fish-core-mark${row.pathValid ? ' good' : ' bad'}`}><Star size={16} strokeWidth={1.8} /></span><div><strong>{row.coreName}{row.isDefault ? <em>默认</em> : null}</strong><small>{row.fingerprintBackend || 'fingerprint-chromium'} · {row.chromeVersion ? `Chrome ${row.chromeVersion}` : '版本未识别'}</small></div></div>
-        <div className="fish-core-path"><strong>{row.corePath || '—'}</strong><small>{row.pathMessage || '内核路径'}</small></div>
-        <div className={`fish-core-status${row.pathValid ? ' good' : ' bad'}`}><strong>{row.pathValid ? '路径有效' : '路径无效'}</strong><small>{row.instanceCount} 个实例使用</small></div>
-        <div className="fish-core-actions"><button className="fish-mini-action" type="button" onClick={() => void openPath(row.corePath)}><FolderOpen size={16} strokeWidth={1.8} />目录</button><button className="fish-mini-action" type="button" onClick={() => openEdit(row)}><Pencil size={16} strokeWidth={1.8} />编辑</button><div className="fish-row-menu-wrap"><button className="fish-mini-icon" type="button" onClick={() => setRowMenuId(rowMenuId === row.coreId ? null : row.coreId)}><MoreHorizontal size={16} strokeWidth={1.8} /></button>{rowMenuId === row.coreId ? <div className="fish-context-menu fish-core-row-menu"><button type="button" onClick={() => { openRedownload(row); setRowMenuId(null) }}><Download size={16} strokeWidth={1.8} />重新下载</button>{!row.isDefault ? <button type="button" onClick={() => { void setDefaultCore(row.coreId); setRowMenuId(null) }}><Star size={16} strokeWidth={1.8} />设为默认</button> : null}<button className="danger" type="button" disabled={row.isDefault} onClick={() => { if (row.isDefault) toast.warning('默认内核不能删除'); else setDeleteCore(row); setRowMenuId(null) }}><Trash2 size={16} strokeWidth={1.8} />删除</button></div> : null}</div></div>
-      </article>) : <div className="fish-data-empty"><strong>{keyword ? '没有匹配的内核' : '还没有内核'}</strong><span>{keyword ? '换一个关键词，或清空搜索。' : '可以扫描、导入、下载或手动新增 Chrome 内核。'}</span></div>}
-    </section>
+                <div className="bp-spec">
+                  <div className="bp-spec-r">
+                    <span>内核路径</span>
+                    <strong className="mono" title={row.corePath}>{row.corePath || '—'}</strong>
+                  </div>
+                  <div className="bp-spec-r">
+                    <span>校验状态</span>
+                    <strong title={row.pathMessage}>{row.pathMessage || (row.pathValid ? '可执行文件就绪' : '路径异常')}</strong>
+                  </div>
+                  <div className="bp-spec-r">
+                    <span>占用实例</span>
+                    <strong className="mono">{row.instanceCount} 个实例</strong>
+                  </div>
+                </div>
 
-    <FishCoreSettingsModal open={settingsOpen} form={settingsForm} saving={savingSettings} setForm={setSettingsForm} onClose={() => setSettingsOpen(false)} onSave={() => void saveSettings()} />
-    <FishCoreEditModal open={editOpen} editing={Boolean(editingCore)} form={editForm} saving={savingCore} validating={pathValidating} validation={pathValidation} setForm={setEditForm} onClose={() => setEditOpen(false)} onSave={() => void saveCore()} />
-    <FishCoreDownloadModal open={downloadOpen} form={downloadForm} progress={downloadProgress} recommendation={recommendation} recommendationLoading={recommendationLoading} recommendationError={recommendationError} proxies={proxies} setForm={setDownloadForm} setProgress={setDownloadProgress} onRefreshRecommendation={() => void loadRecommendation()} onClose={() => setDownloadOpen(false)} onStart={() => void startDownload()} />
-    <FishConfirm open={Boolean(deleteCore)} title="删除 Chrome 内核" content={`确定删除“${deleteCore?.coreName || ''}”吗？此操作不可恢复。`} confirmText="删除" danger busy={deleteBusy} onClose={() => setDeleteCore(null)} onConfirm={() => void confirmDelete()} />
-  </div>
+                <div className="bp-card-foot" onClick={(e) => e.stopPropagation()}>
+                  {!row.isDefault ? (
+                    <button className="bp-btn sm soft" type="button" onClick={() => void setDefaultCore(row.coreId)}>
+                      <Star size={14} weight="duotone" />设为默认
+                    </button>
+                  ) : null}
+                  <span className="fish-spacer" />
+                  <button className="bp-btn sm" type="button" onClick={() => void openPath(row.corePath)}>
+                    <FolderOpen size={14} weight="duotone" />目录
+                  </button>
+                  <button className="bp-btn sm" type="button" onClick={() => openEdit(row)}>
+                    <PencilSimple size={14} weight="duotone" />编辑
+                  </button>
+                  <div className="bp-popover-wrap">
+                    <button className="bp-icon-btn sm" type="button" onClick={() => setRowMenuId(rowMenuId === row.coreId ? null : row.coreId)}>
+                      <DotsThree size={17} weight="bold" />
+                    </button>
+                    {rowMenuId === row.coreId ? (
+                      <div className="bp-popover" style={{ minWidth: 156 }}>
+                        <button className="bp-popover-btn" type="button" onClick={() => { openRedownload(row); setRowMenuId(null) }}>
+                          <DownloadSimple size={14} weight="duotone" />重新下载
+                        </button>
+                        {!row.isDefault ? (
+                          <button className="bp-popover-btn" type="button" onClick={() => { void setDefaultCore(row.coreId); setRowMenuId(null) }}>
+                            <Star size={14} weight="duotone" />设为默认
+                          </button>
+                        ) : null}
+                        <button
+                          className="bp-popover-btn danger"
+                          type="button"
+                          disabled={row.isDefault}
+                          onClick={() => {
+                            if (row.isDefault) toast.warning('默认内核不能删除')
+                            else setDeleteCore(row)
+                            setRowMenuId(null)
+                          }}
+                        >
+                          <Trash size={14} weight="duotone" />删除内核
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      <FishCoreSettingsModal open={settingsOpen} form={settingsForm} saving={savingSettings} setForm={setSettingsForm} onClose={() => setSettingsOpen(false)} onSave={() => void saveSettings()} />
+      <FishCoreEditModal open={editOpen} editing={Boolean(editingCore)} form={editForm} saving={savingCore} validating={pathValidating} validation={pathValidation} setForm={setEditForm} onClose={() => setEditOpen(false)} onSave={() => void saveCore()} />
+      <FishCoreDownloadModal open={downloadOpen} form={downloadForm} progress={downloadProgress} recommendation={recommendation} recommendationLoading={recommendationLoading} recommendationError={recommendationError} proxies={proxies} setForm={setDownloadForm} setProgress={setDownloadProgress} onRefreshRecommendation={() => void loadRecommendation()} onClose={() => setDownloadOpen(false)} onStart={() => void startDownload()} />
+      <FishConfirm open={Boolean(deleteCore)} title="删除 Chrome 内核" content={`确定删除“${deleteCore?.coreName || ''}”吗？此操作不可恢复。`} confirmText="删除" danger busy={deleteBusy} onClose={() => setDeleteCore(null)} onConfirm={() => void confirmDelete()} />
+    </div>
+  )
 }

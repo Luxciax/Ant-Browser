@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  AlertTriangle,
+  ArrowClockwise,
+  ArrowsClockwise,
   Check,
   Copy,
-  Download,
+  DownloadSimple,
   Gauge,
+  MagnifyingGlass,
   Plus,
-  RefreshCw,
-  RotateCw,
-  Search,
-  Trash2,
+  Trash,
+  Warning,
   X,
-} from 'lucide-react'
+} from './AppIcons'
 import { toast } from '../../shared/components'
 import type { BrowserExtension, BrowserProfile, BrowserProxy } from '../../modules/browser/types'
 import { isBrowserRuntimeConfigLocked } from '../../modules/browser/utils/runtimeState'
@@ -61,18 +61,18 @@ export function FishKeywordsModal({ profile, onClose, onChanged }: ProfileModalP
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>关键字 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>关键字 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
           <p className="ui-v2-modal-note">关键字用于账号、用途和备注等附加信息，也会参与实例列表搜索。</p>
           <div className="ui-v2-stack">
             {items.map((item, index) => (
               <div className="ui-v2-inline-field" key={index}>
                 <input className="ui-v2-input" value={item} onChange={(event) => setItems((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} placeholder="输入关键字" />
-                <button className="ui-v2-mini-icon" type="button" title="删除关键字" onClick={() => setItems((current) => current.length === 1 ? [''] : current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={16} strokeWidth={1.8} /></button>
+                <button className="ui-v2-mini-icon" type="button" title="删除关键字" onClick={() => setItems((current) => current.length === 1 ? [''] : current.filter((_, itemIndex) => itemIndex !== index))}><Trash size={15} weight="regular" /></button>
               </div>
             ))}
           </div>
-          <button className="ui-v2-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={16} strokeWidth={1.8} />添加关键字</button>
+          <button className="ui-v2-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={15} weight="bold" />添加关键字</button>
         </div>
         <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="ui-v2-btn primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
       </div>
@@ -126,11 +126,11 @@ export function FishLaunchCodeModal({ profile, onClose, onChanged }: ProfileModa
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>快捷打开码 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>快捷打开码 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
           <p className="ui-v2-modal-note">Quick Launch 和自动化入口会使用该 Code 定位实例。修改后请同步更新外部脚本。</p>
-          <div className="ui-v2-field"><label>当前 Code</label><div className="ui-v2-inline-field"><input className="ui-v2-input ui-v2-code" value={value} onChange={(event) => setValue(event.target.value.toUpperCase())} placeholder="例如 WORK_01" /><button className="ui-v2-icon-btn" type="button" title="复制" onClick={() => void copy()}><Copy size={16} strokeWidth={1.8} /></button></div></div>
-          <button className="ui-v2-btn" type="button" disabled={busy} onClick={() => void regenerate()}><RefreshCw size={16} strokeWidth={1.8} />重新生成</button>
+          <div className="ui-v2-field"><label>当前 Code</label><div className="ui-v2-inline-field"><input className="ui-v2-input ui-v2-code" value={value} onChange={(event) => setValue(event.target.value.toUpperCase())} placeholder="例如 WORK_01" /><button className="ui-v2-icon-btn" type="button" title="复制" onClick={() => void copy()}><Copy size={15} weight="regular" /></button></div></div>
+          <button className="ui-v2-btn" type="button" disabled={busy} onClick={() => void regenerate()}><ArrowsClockwise size={15} weight="regular" />重新生成</button>
         </div>
         <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={busy} onClick={onClose}>关闭</button><button className="ui-v2-btn primary" type="button" disabled={busy} onClick={() => void save()}>{busy ? '处理中' : '应用 Code'}</button></div>
       </div>
@@ -176,7 +176,7 @@ export function FishProfileExtensionsModal({ profile, onClose }: Omit<ProfileMod
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal wide" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>实例插件 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>实例插件 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
           <label className="ui-v2-setting-row"><div><strong>单独配置此实例</strong><span>关闭时继承全局已启用插件；打开后只加载下方勾选项。</span></div><input type="checkbox" checked={configured} onChange={(event) => setConfigured(event.target.checked)} /></label>
           {loading ? <div className="ui-v2-empty compact"><strong>正在加载插件</strong></div> : (
@@ -240,14 +240,14 @@ export function FishProxyPickerModal({ profile, proxies, onSelect, onClose }: Fi
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal xwide" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>切换代理 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>切换代理 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
-          <div className="ui-v2-toolbar modal-toolbar"><label className="ui-v2-search"><Search size={16} strokeWidth={1.8} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索代理名称或配置" /></label><select className="ui-v2-select" value={group} onChange={(event) => setGroup(event.target.value)}><option value="">全部分组</option>{groups.map((item) => <option value={item} key={item}>{item}</option>)}</select></div>
+          <div className="ui-v2-toolbar modal-toolbar"><label className="ui-v2-search"><MagnifyingGlass size={15} weight="regular" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索代理名称或配置" /></label><select className="ui-v2-select" value={group} onChange={(event) => setGroup(event.target.value)}><option value="">全部分组</option>{groups.map((item) => <option value={item} key={item}>{item}</option>)}</select></div>
           <div className="ui-v2-choice-list proxy-list">
             {filtered.map((proxy) => {
               const speed = speedMap[proxy.proxyId]
               const selected = proxy.proxyId === profile.proxyId
-              return <div className={`ui-v2-proxy-row${selected ? ' selected' : ''}`} key={proxy.proxyId}><button className="ui-v2-proxy-main" type="button" onClick={() => void select(proxy)}><span className="ui-v2-proxy-state">{selected ? <Check size={16} strokeWidth={1.8} /> : null}</span><div><strong>{proxy.proxyName || proxy.proxyId}</strong><span>{proxy.groupName || '未分组'} · {proxy.proxyConfig || '—'}</span></div></button><div className="ui-v2-proxy-speed">{speed ? (speed.ok ? `${speed.latencyMs} ms` : speed.error || '失败') : proxy.lastTestedAt ? (proxy.lastTestOk ? `${proxy.lastLatencyMs ?? '-'} ms` : '上次失败') : '未测速'}</div><button className="ui-v2-mini-icon" type="button" disabled={testingId === proxy.proxyId} title="测速" onClick={() => void test(proxy)}><Gauge size={16} strokeWidth={1.8} /></button></div>
+              return <div className={`ui-v2-proxy-row${selected ? ' selected' : ''}`} key={proxy.proxyId}><button className="ui-v2-proxy-main" type="button" onClick={() => void select(proxy)}><span className="ui-v2-proxy-state">{selected ? <Check size={15} weight="bold" /> : null}</span><div><strong>{proxy.proxyName || proxy.proxyId}</strong><span>{proxy.groupName || '未分组'} · {proxy.proxyConfig || '—'}</span></div></button><div className="ui-v2-proxy-speed">{speed ? (speed.ok ? `${speed.latencyMs} ms` : speed.error || '失败') : proxy.lastTestedAt ? (proxy.lastTestOk ? `${proxy.lastLatencyMs ?? '-'} ms` : '上次失败') : '未测速'}</div><button className="ui-v2-mini-icon" type="button" disabled={testingId === proxy.proxyId} title="测速" onClick={() => void test(proxy)}><Gauge size={15} weight="regular" /></button></div>
             })}
             {filtered.length === 0 ? <div className="ui-v2-empty compact"><strong>没有匹配的代理</strong></div> : null}
           </div>
@@ -289,11 +289,11 @@ export function FishTrashModal({ onClose, onChanged }: FishTrashProps) {
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal xwide" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>实例回收站</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>实例回收站</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
-          {loading ? <div className="ui-v2-empty compact"><strong>正在加载回收站</strong></div> : profiles.length === 0 ? <div className="ui-v2-empty compact"><strong>回收站为空</strong><span>被删除的实例会在这里保留 3 天。</span></div> : <div className="ui-v2-trash-list">{profiles.map((profile) => <div className="ui-v2-trash-row" key={profile.profileId}><div><strong>{profile.profileName || '未命名实例'}</strong><span>删除：{formatTime(profile.deletedAt)} · 自动清理：{formatExpire(profile.deletedAt)}</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => void restore(profile)}><RotateCw size={16} strokeWidth={1.8} />恢复</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(profile)}><Trash2 size={16} strokeWidth={1.8} />彻底删除</button></div>)}</div>}
+          {loading ? <div className="ui-v2-empty compact"><strong>正在加载回收站</strong></div> : profiles.length === 0 ? <div className="ui-v2-empty compact"><strong>回收站为空</strong><span>被删除的实例会在这里保留 3 天。</span></div> : <div className="ui-v2-trash-list">{profiles.map((profile) => <div className="ui-v2-trash-row" key={profile.profileId}><div><strong>{profile.profileName || '未命名实例'}</strong><span>删除：{formatTime(profile.deletedAt)} · 自动清理：{formatExpire(profile.deletedAt)}</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => void restore(profile)}><ArrowClockwise size={15} weight="regular" />恢复</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(profile)}><Trash size={15} weight="regular" />彻底删除</button></div>)}</div>}
         </div>
-        {permanentCandidate ? <div className="ui-v2-danger-panel"><AlertTriangle size={18} strokeWidth={1.8} /><div><strong>彻底删除「{permanentCandidate.profileName}」？</strong><span>配置、用户数据、快照、快捷码和插件绑定都会删除，无法恢复。</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(null)}>取消</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => void permanentDelete()}>确认彻底删除</button></div> : null}
+        {permanentCandidate ? <div className="ui-v2-danger-panel"><Warning size={17} weight="duotone" /><div><strong>彻底删除「{permanentCandidate.profileName}」？</strong><span>配置、用户数据、快照、快捷码和插件绑定都会删除，无法恢复。</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(null)}>取消</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => void permanentDelete()}>确认彻底删除</button></div> : null}
       </div>
     </div>
   )
@@ -336,13 +336,13 @@ export function FishBackupModal({ selectedProfiles, runningCount, onClose }: Fis
   return (
     <div className="ui-v2-backdrop" onClick={() => { if (!busy) onClose() }}>
       <div className="ui-v2-modal wide" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>备份与恢复</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" disabled={busy} onClick={onClose}><X size={16} strokeWidth={1.8} /></button></div>
+        <div className="ui-v2-modal-head"><strong>备份与恢复</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" disabled={busy} onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
           <div className="ui-v2-backup-grid">
-            <div><strong>导出选中实例</strong><span>当前选择 {selectedProfiles.length} 个实例及其浏览器用户数据。</span><button className="ui-v2-btn" type="button" disabled={busy || selectedProfiles.length === 0} onClick={() => void exportSelected()}><Download size={16} strokeWidth={1.8} />{mode === 'selected' ? '导出中' : '导出选中'}</button></div>
+            <div><strong>导出选中实例</strong><span>当前选择 {selectedProfiles.length} 个实例及其浏览器用户数据。</span><button className="ui-v2-btn" type="button" disabled={busy || selectedProfiles.length === 0} onClick={() => void exportSelected()}><DownloadSimple size={15} weight="regular" />{mode === 'selected' ? '导出中' : '导出选中'}</button></div>
             <div><strong>完整备份中心</strong><span>全量备份、恢复、本地目录、OpenList、S3 和定时任务统一由最新备份中心管理。</span><button className="ui-v2-btn primary" type="button" disabled={busy} onClick={openBackupCenter}>打开备份中心</button></div>
           </div>
-          {runningCount > 0 ? <div className="ui-v2-warning-panel"><AlertTriangle size={18} strokeWidth={1.8} /><span>当前有 {runningCount} 个实例运行中。完整备份前建议先停止实例，避免浏览器数据尚未落盘。</span></div> : null}
+          {runningCount > 0 ? <div className="ui-v2-warning-panel"><Warning size={17} weight="duotone" /><span>当前有 {runningCount} 个实例运行中。完整备份前建议先停止实例，避免浏览器数据尚未落盘。</span></div> : null}
         </div>
       </div>
     </div>

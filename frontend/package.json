@@ -1,7 +1,7 @@
 {
   "name": "ant-browser-frontend",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "ensure:native": "node ./scripts/ensure-rollup-native.mjs",
@@ -14,6 +14,7 @@
     "preview": "npm run ensure:native && node --max-old-space-size=256 --max-semi-space-size=16 ./node_modules/vite/bin/vite.js preview"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@types/js-yaml": "^4.0.9",
     "clsx": "^2.0.0",
     "js-yaml": "4.3.2",

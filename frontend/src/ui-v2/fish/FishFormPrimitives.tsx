@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X } from './AppIcons'
 
 interface FishModalProps {
   open: boolean
@@ -27,7 +27,7 @@ export function FishModal({ open, title, children, onClose, footer, wide = false
       <div className={`fish-modal${wide ? ' wide' : ''}${extraWide ? ' xwide' : ''}`}>
         <div className="fish-modal-head">
           <strong>{title}</strong><span className="fish-spacer" />
-          <button className="fish-mini-icon" type="button" onClick={onClose} aria-label="关闭"><X size={16} strokeWidth={1.8} /></button>
+          <button className="fish-mini-icon" type="button" onClick={onClose} aria-label="关闭"><X size={15} weight="bold" /></button>
         </div>
         <div className="fish-modal-body">{children}</div>
         {footer ? <div className="fish-modal-foot">{footer}</div> : null}
@@ -103,7 +103,7 @@ export function FishTagInput({ value, onChange, suggestions = [], placeholder = 
   return (
     <div className="fish-tag-input" ref={wrapRef}>
       <div className="fish-tag-control">
-        {value.map((tag) => <span className="fish-tag-token" key={tag}>{tag}<button type="button" aria-label={`移除 ${tag}`} onClick={() => onChange(value.filter((item) => item !== tag))}><X size={12} strokeWidth={1.8} /></button></span>)}
+        {value.map((tag) => <span className="fish-tag-token" key={tag}>{tag}<button type="button" aria-label={`移除 ${tag}`} onClick={() => onChange(value.filter((item) => item !== tag))}><X size={11} weight="bold" /></button></span>)}
         <input
           value={input}
           onChange={(event) => { setInput(event.target.value); setOpen(true) }}

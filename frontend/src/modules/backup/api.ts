@@ -73,6 +73,9 @@ export interface BackupLocalHistoryItem extends BackupPackageInfo {
 export type BackupDestinationSelection = BackupChannelSelection
 
 const getBindings = async () => {
+  if (!(globalThis as any).go?.main?.App) {
+    return null
+  }
   try {
     return await import('../../wailsjs/go/main/App')
   } catch {

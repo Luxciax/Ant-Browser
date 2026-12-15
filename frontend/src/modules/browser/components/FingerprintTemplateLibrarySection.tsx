@@ -254,12 +254,12 @@ function SyncSwitch({
       }`}
     >
       <div className="min-w-0">
-        <div className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        <div className="text-sm font-medium text-[var(--text)]">
           {label}
         </div>
 
         {description && (
-          <div className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">
             {description}
           </div>
         )}
@@ -300,7 +300,7 @@ function ImportSummaryPanel({
         最近导入与清洗摘要
       </div>
 
-      <div className="break-all text-xs text-slate-600 dark:text-slate-400">
+      <div className="break-all text-xs text-[var(--text-2)]">
         {summary.directory}
       </div>
 
@@ -310,11 +310,11 @@ function ImportSummaryPanel({
             key={metric.label}
             className="flex items-center justify-between gap-2 text-xs"
           >
-            <span className="text-slate-500 dark:text-slate-400">
+            <span className="text-[var(--muted)]">
               {metric.label}
             </span>
 
-            <span className="font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+            <span className="font-semibold tabular-nums text-[var(--text)]">
               {metric.value}
             </span>
           </div>
@@ -371,14 +371,14 @@ function AppliedResultPanel({
         <Badge>{result.backend}</Badge>
 
         {result.encodedLen !== undefined && (
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-[var(--muted)]">
             编码长度 {result.encodedLen.toLocaleString()}
           </span>
         )}
       </div>
 
       <div className="space-y-1 break-words text-xs leading-5">
-        <div className="text-slate-600 dark:text-slate-300">
+        <div className="text-[var(--text-2)]">
           已生效字段：{formatFields(result.appliedFields)}
         </div>
 
@@ -386,7 +386,7 @@ function AppliedResultPanel({
           className={
             result.degradedFields?.length
               ? 'text-amber-700 dark:text-amber-300'
-              : 'text-slate-600 dark:text-slate-300'
+              : 'text-[var(--text-2)]'
           }
         >
           降级字段：{formatFields(result.degradedFields)}
@@ -434,7 +434,7 @@ function TemplateRow({
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="break-all font-mono text-sm font-semibold text-slate-800 dark:text-slate-100"
+            className="break-all font-mono text-sm font-semibold text-[var(--text)]"
             title={item.templateId}
           >
             {item.templateId}
@@ -458,7 +458,7 @@ function TemplateRow({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 text-[var(--text-2)]">
           <span>
             {item.osFamily} {item.osVersion}
           </span>
@@ -477,7 +477,7 @@ function TemplateRow({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-[var(--muted)]">
           <span
             className="min-w-0 break-words"
             title={item.gpuRenderer}
@@ -1108,7 +1108,7 @@ export function FingerprintTemplateLibrarySection({
     {
       label: '总计',
       value: stats?.total,
-      color: 'text-slate-800 dark:text-slate-100',
+      color: 'text-[var(--text)]',
     },
     {
       label: 'P0 Windows 核心',
@@ -1123,7 +1123,7 @@ export function FingerprintTemplateLibrarySection({
     {
       label: '排除',
       value: stats?.excludedCount,
-      color: 'text-slate-500 dark:text-slate-400',
+      color: 'text-[var(--muted)]',
     },
     {
       label: '去重可用',
@@ -1138,7 +1138,7 @@ export function FingerprintTemplateLibrarySection({
         <div className="flex items-center gap-2">
           <Layers className="h-5 w-5 text-blue-600 dark:text-blue-400" />
 
-          <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+          <h3 className="text-base font-semibold text-[var(--text)]">
             设备档案模板库
           </h3>
         </div>
@@ -1195,7 +1195,7 @@ export function FingerprintTemplateLibrarySection({
               )}
 
               {currentBinding.templateId && (
-                <span className="break-all font-mono text-xs font-medium text-slate-700 dark:text-slate-200">
+                <span className="break-all font-mono text-xs font-medium text-[var(--text)]">
                   {currentBinding.templateId}
                 </span>
               )}
@@ -1218,7 +1218,7 @@ export function FingerprintTemplateLibrarySection({
           )}
 
           {currentBinding.templateId && (
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs leading-5 text-[var(--text-2)]">
               <span>
                 配置档位：{PRESET_LABELS[currentBinding.preset]}
               </span>
@@ -1323,7 +1323,7 @@ export function FingerprintTemplateLibrarySection({
         />
       </div>
 
-      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+      <p className="text-xs leading-5 text-[var(--muted)]">
         上述设置将在应用模板或随机分配时生效。随机分配默认使用 P0 Windows
         核心池中的未使用模板。
       </p>
@@ -1393,7 +1393,7 @@ export function FingerprintTemplateLibrarySection({
       >
         <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
               <Layers className="h-4 w-4 text-blue-500" />
               模板库概览
             </div>
@@ -1419,7 +1419,7 @@ export function FingerprintTemplateLibrarySection({
                 key={item.label}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/50"
               >
-                <div className="text-xs text-slate-500 dark:text-slate-400">
+                <div className="text-xs text-[var(--muted)]">
                   {item.label}
                 </div>
 
@@ -1446,7 +1446,7 @@ export function FingerprintTemplateLibrarySection({
           )}
 
           <div className="space-y-2 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-600">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
               <FolderOpen className="h-4 w-4" />
               导入本地模板目录
             </div>
@@ -1579,7 +1579,7 @@ export function FingerprintTemplateLibrarySection({
 
               <div className="flex shrink-0 flex-wrap items-center gap-4">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                  <span className="text-xs text-[var(--text-2)]">
                     核心配置去重
                   </span>
 
@@ -1593,7 +1593,7 @@ export function FingerprintTemplateLibrarySection({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                  <span className="text-xs text-[var(--text-2)]">
                     仅看未使用
                   </span>
 
@@ -1616,7 +1616,7 @@ export function FingerprintTemplateLibrarySection({
             />
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
             <span>
               共 {listResult.total.toLocaleString()} 条匹配模板
             </span>
@@ -1639,7 +1639,7 @@ export function FingerprintTemplateLibrarySection({
             aria-busy={listLoading}
           >
             {listLoading ? (
-              <div className="flex min-h-32 items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+              <div className="flex min-h-32 items-center justify-center gap-2 text-sm text-[var(--muted)]">
                 <RefreshCw className="h-4 w-4 animate-spin" />
                 正在加载设备模板…
               </div>
@@ -1663,13 +1663,13 @@ export function FingerprintTemplateLibrarySection({
               <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 p-5 text-center dark:border-slate-700">
                 <Layers className="h-8 w-8 text-slate-300 dark:text-slate-600" />
 
-                <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                <div className="text-sm font-medium text-[var(--text-2)]">
                   {stats?.total === 0
                     ? '模板库暂时为空'
                     : '没有符合当前筛选条件的模板'}
                 </div>
 
-                <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <p className="text-xs leading-5 text-[var(--muted)]">
                   {stats?.total === 0
                     ? '请先选择本地模板目录，或输入目录路径进行扫描导入。'
                     : '请调整分池、来源、GPU 厂商或搜索条件。'}
@@ -1706,7 +1706,7 @@ export function FingerprintTemplateLibrarySection({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-700">
-            <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="text-xs tabular-nums text-[var(--muted)]">
               第 {page} / {totalPages} 页，每页 {PAGE_SIZE} 条
             </span>
 

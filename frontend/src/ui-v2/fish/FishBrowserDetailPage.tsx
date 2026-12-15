@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Copy, ExternalLink, Globe2, Layers3, Pencil, Play, RefreshCw, RotateCcw, Square, TerminalSquare } from 'lucide-react'
+import {
+  ArrowClockwise,
+  ArrowLeft,
+  ArrowsClockwise,
+  ArrowSquareOut,
+  Copy,
+  GlobeHemisphereWest,
+  PencilSimple,
+  Play,
+  Square,
+  Stack,
+  TerminalWindow,
+} from './AppIcons'
 import type { BrowserCore, BrowserGroup, BrowserProfile, BrowserProxy, BrowserTab } from '../../modules/browser/types'
 import {
   fetchBrowserCores,
@@ -181,37 +193,160 @@ export function FishBrowserDetailPage() {
     catch (error) { toast.error(error instanceof Error ? error.message : '重新生成快捷码失败') }
   }
 
-  return <div className="fish-content fish-detail-content">
-    <div className="fish-detail-hero">
-      <div className="fish-detail-identity"><span className="fish-profile-icon detail"><TerminalSquare size={20} strokeWidth={1.8} /></span><div><span className="fish-eyebrow">浏览器环境</span><h1>{profile.profileName}</h1><p>{profile.launchCode || profile.profileId} · {groupName}</p><div className="fish-tag-row"><span className={`fish-pill ${runtimeStatus.tone === 'on' ? 'green' : runtimeStatus.tone === 'warn' ? '' : ''}`}>{runtimeStatus.label}</span>{profile.tags.slice(0, 4).map((tag) => <span className="fish-pill blue" key={tag}>{tag}</span>)}</div></div></div>
-      <div className="fish-detail-actions"><Link className="fish-btn" to="/browser/list"><ArrowLeft size={16} strokeWidth={1.8} />返回</Link><Link className="fish-btn" to={`/browser/edit/${profile.profileId}`}><Pencil size={16} strokeWidth={1.8} />编辑</Link>{isStoppable ? <button className="fish-btn" type="button" disabled={isBusy && !isStopping} onClick={() => void stop()}><Square size={16} strokeWidth={1.8} />{isStopping ? '停止中' : '停止'}</button> : <button className="fish-btn primary" type="button" disabled={isBusy} onClick={() => void start()}><Play size={16} strokeWidth={1.8} />{isStarting ? '启动中' : '启动'}</button>}<button className="fish-icon-btn" type="button" disabled={isBusy && !isRestarting} title="重启实例" onClick={() => void restart()}><RotateCcw size={16} strokeWidth={1.8} /></button></div>
-    </div>
+  return (
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="bp-emblem t1" style={{ width: 48, height: 48, borderRadius: 14 }}>
+            <TerminalWindow size={24} weight="duotone" />
+            <span className={`bp-emblem-dot${runtimeStatus.tone === 'on' ? ' running' : runtimeStatus.tone === 'warn' ? ' warn' : ''}`} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 style={{ margin: 0 }}>{profile.profileName}</h1>
+              <span className={`bp-pill${runtimeStatus.tone === 'on' ? ' sage' : runtimeStatus.tone === 'warn' ? ' warn' : ''}`}>
+                {runtimeStatus.label}
+              </span>
+              {profile.tags.slice(0, 4).map((tag) => (
+                <span className="bp-pill accent" key={tag}>{tag}</span>
+              ))}
+            </div>
+            <p className="mono">{profile.launchCode || profile.profileId} · {groupName}</p>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Link className="bp-btn" to="/browser/list"><ArrowLeft size={15} weight="regular" />返回</Link>
+          <Link className="bp-btn" to={`/browser/edit/${profile.profileId}`}><PencilSimple size={15} weight="duotone" />编辑</Link>
+          {isStoppable ? (
+            <button className="bp-btn running" type="button" disabled={isBusy && !isStopping} onClick={() => void stop()}>
+              <Square size={14} weight="duotone" />{isStopping ? '停止中…' : '停止实例'}
+            </button>
+          ) : (
+            <button className="bp-btn primary" type="button" disabled={isBusy} onClick={() => void start()}>
+              <Play size={14} weight="fill" />{isStarting ? '启动中…' : '启动实例'}
+            </button>
+          )}
+          <button className="bp-icon-btn" type="button" disabled={isBusy && !isRestarting} title="重启实例" onClick={() => void restart()}>
+            <ArrowClockwise size={15} weight="regular" />
+          </button>
+        </div>
+      </section>
 
-    <div className="fish-detail-tabs"><button className={activeTab === 'overview' ? 'active' : ''} type="button" onClick={() => setActiveTab('overview')}>概览</button><button className={activeTab === 'environment' ? 'active' : ''} type="button" onClick={() => setActiveTab('environment')}>环境契约</button><button className={activeTab === 'cookies' ? 'active' : ''} type="button" onClick={() => setActiveTab('cookies')}>Cookie</button><button className={activeTab === 'snapshots' ? 'active' : ''} type="button" onClick={() => setActiveTab('snapshots')}>快照</button></div>
-
-    {activeTab === 'overview' ? <div className="fish-detail-stack">
-      <div className="fish-detail-summary-grid">
-        <SummaryPanel title="运行信息" description="进程、调试状态和最近运行时间。"><SummaryRow label="状态"><span className={`fish-status ${isRunning ? profile.debugReady ? '' : 'warn' : runtimeState === 'starting' || runtimeState === 'stopping' ? 'warn' : 'off'}`}>{runtimeStatus.label}</span></SummaryRow><SummaryRow label="进程 PID">{profile.pid || '—'}</SummaryRow><SummaryRow label="调试端口">{profile.debugPort || '—'}</SummaryRow><SummaryRow label="调试状态">{profile.debugReady ? '已就绪' : isRunning ? '等待就绪' : '—'}</SummaryRow><SummaryRow label="最近启动">{formatTime(profile.lastStartAt)}</SummaryRow><SummaryRow label="最近停止">{formatTime(profile.lastStopAt)}</SummaryRow></SummaryPanel>
-        <SummaryPanel title="配置摘要" description="当前实例身份与运行配置。"><SummaryRow label="内核">{coreName}</SummaryRow><SummaryRow label="代理">{proxyName}</SummaryRow><SummaryRow label="分组">{groupName}</SummaryRow><SummaryRow label="指纹参数">{profile.fingerprintArgs.length} 项</SummaryRow><SummaryRow label="启动参数">{profile.launchArgs.length} 项</SummaryRow><SummaryRow label="内存限制">{profile.memoryLimitMb > 0 ? `${profile.memoryLimitMb} MB` : '不限制'}</SummaryRow></SummaryPanel>
-        <SummaryPanel title="数据与快捷码" description="本地目录和快速唤起标识。"><SummaryRow label="数据目录"><span className="fish-breakable">{profile.userDataDir || '—'}</span></SummaryRow><SummaryRow label="快捷码">{profile.launchCode ? <span className="fish-code-actions"><code>{profile.launchCode}</code><button className="fish-mini-icon" type="button" title="复制" onClick={() => void copyCode()}><Copy size={16} strokeWidth={1.8} /></button><button className="fish-mini-icon" type="button" title="重新生成" onClick={() => void regenerateCode()}><RefreshCw size={16} strokeWidth={1.8} /></button></span> : '—'}</SummaryRow><SummaryRow label="创建时间">{formatTime(profile.createdAt)}</SummaryRow><SummaryRow label="最近更新">{formatTime(profile.updatedAt)}</SummaryRow></SummaryPanel>
+      <div className="bp-tabs" role="tablist">
+        <button className={activeTab === 'overview' ? 'active' : ''} type="button" onClick={() => setActiveTab('overview')}>概览</button>
+        <button className={activeTab === 'environment' ? 'active' : ''} type="button" onClick={() => setActiveTab('environment')}>环境契约</button>
+        <button className={activeTab === 'cookies' ? 'active' : ''} type="button" onClick={() => setActiveTab('cookies')}>Cookie</button>
+        <button className={activeTab === 'snapshots' ? 'active' : ''} type="button" onClick={() => setActiveTab('snapshots')}>快照</button>
       </div>
 
-      {profile.lastError ? <div className="fish-alert error"><strong>最近错误</strong><span>{profile.lastError}</span></div> : null}
-      {profile.runtimeWarning ? <div className="fish-alert warn"><strong>运行提示</strong><span>{profile.runtimeWarning}</span></div> : null}
+      {activeTab === 'overview' ? (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="bp-grid-3">
+            <SummaryPanel title="运行信息" description="进程、调试状态与最近运行时间。">
+              <SummaryRow label="状态">
+                <span className={`bp-pill${isRunning && profile.debugReady ? ' sage' : isRunning || runtimeState === 'starting' || runtimeState === 'stopping' ? ' warn' : ''}`}>
+                  {runtimeStatus.label}
+                </span>
+              </SummaryRow>
+              <SummaryRow label="进程 PID">{profile.pid || '—'}</SummaryRow>
+              <SummaryRow label="调试端口">{profile.debugPort || '—'}</SummaryRow>
+              <SummaryRow label="调试状态">{profile.debugReady ? '已就绪' : isRunning ? '等待就绪' : '—'}</SummaryRow>
+              <SummaryRow label="最近启动">{formatTime(profile.lastStartAt)}</SummaryRow>
+              <SummaryRow label="最近停止">{formatTime(profile.lastStopAt)}</SummaryRow>
+            </SummaryPanel>
 
-      <section className="fish-panel">
-        <div className="fish-panel-head"><div><strong>打开地址</strong><span>向当前运行实例发送打开 URL 指令。</span></div></div>
-        <div className="fish-panel-body fish-open-url"><div className="fish-inline-control"><input className="fish-input" value={targetUrl} onChange={(event) => setTargetUrl(event.target.value)} placeholder="https://example.com" onKeyDown={(event) => { if (event.key === 'Enter') void openUrl() }} /><button className="fish-btn primary" type="button" disabled={!isRunning} onClick={() => void openUrl()}><Globe2 size={16} strokeWidth={1.8} />打开</button></div></div>
-      </section>
+            <SummaryPanel title="配置摘要" description="当前实例身份、内核与网络绑定。">
+              <SummaryRow label="内核">{coreName}</SummaryRow>
+              <SummaryRow label="代理">{proxyName}</SummaryRow>
+              <SummaryRow label="分组">{groupName}</SummaryRow>
+              <SummaryRow label="指纹参数">{profile.fingerprintArgs.length} 项</SummaryRow>
+              <SummaryRow label="启动参数">{profile.launchArgs.length} 项</SummaryRow>
+              <SummaryRow label="内存限制">{profile.memoryLimitMb > 0 ? `${profile.memoryLimitMb} MB` : '不限制'}</SummaryRow>
+            </SummaryPanel>
 
-      <section className="fish-panel">
-        <div className="fish-panel-head"><div><strong>标签页</strong><span>{isRunning ? `${tabs.length} 个标签页` : '实例未运行'}</span></div><div className="fish-panel-actions"><button className="fish-btn" type="button" disabled={!isRunning} onClick={() => void loadTabs()}><RefreshCw size={16} strokeWidth={1.8} />刷新</button></div></div>
-        <div className="fish-panel-body no-pad"><div className="fish-tab-list">{tabs.length ? tabs.map((tab) => <div className="fish-tab-row" key={tab.tabId}><Layers3 size={16} strokeWidth={1.8} /><div><strong>{tab.title || '无标题页面'}</strong><small>{tab.url}</small></div>{tab.active ? <span className="fish-pill green">当前</span> : <span className="fish-pill">后台</span>}<ExternalLink size={16} strokeWidth={1.8} /></div>) : <div className="fish-empty compact"><strong>{isRunning ? '暂无标签页信息' : '实例未运行'}</strong><span>{isRunning ? '调试接口就绪后刷新查看。' : '启动实例后会显示当前标签页。'}</span></div>}</div></div>
-      </section>
-    </div> : null}
+            <SummaryPanel title="数据与快捷码" description="本地目录和快速唤起标识。">
+              <SummaryRow label="数据目录"><span className="fish-breakable mono">{profile.userDataDir || '—'}</span></SummaryRow>
+              <SummaryRow label="快捷码">
+                {profile.launchCode ? (
+                  <span className="fish-code-actions">
+                    <code className="bp-code">{profile.launchCode}</code>
+                    <button className="bp-icon-btn sm" type="button" title="复制" onClick={() => void copyCode()}><Copy size={14} weight="duotone" /></button>
+                    <button className="bp-icon-btn sm" type="button" title="重新生成" onClick={() => void regenerateCode()}><ArrowsClockwise size={14} weight="regular" /></button>
+                  </span>
+                ) : '—'}
+              </SummaryRow>
+              <SummaryRow label="创建时间">{formatTime(profile.createdAt)}</SummaryRow>
+              <SummaryRow label="最近更新">{formatTime(profile.updatedAt)}</SummaryRow>
+            </SummaryPanel>
+          </div>
 
-    {activeTab === 'environment' ? <FishEnvironmentPanel profileId={profile.profileId} running={isRunning} /> : null}
-    {activeTab === 'cookies' ? <FishCookiePanel profileId={profile.profileId} profileName={profile.profileName} running={isRunning} ready={isRunning && profile.debugReady} /> : null}
-    {activeTab === 'snapshots' ? <FishSnapshotPanel profileId={profile.profileId} running={isRunning} /> : null}
-  </div>
+          {profile.lastError ? <div className="bp-banner danger"><strong>最近错误：</strong><span>{profile.lastError}</span></div> : null}
+          {profile.runtimeWarning ? <div className="bp-banner warn"><strong>运行提示：</strong><span>{profile.runtimeWarning}</span></div> : null}
+
+          <section className="bp-surface">
+            <div className="bp-surface-head">
+              <div className="bp-surface-head-title">
+                <strong>打开地址</strong>
+                <span>向当前运行中的实例发送新标签页打开指令。</span>
+              </div>
+            </div>
+            <div className="bp-surface-body">
+              <div className="fish-inline-control">
+                <input
+                  className="fish-input mono"
+                  value={targetUrl}
+                  onChange={(event) => setTargetUrl(event.target.value)}
+                  placeholder="https://example.com"
+                  onKeyDown={(event) => { if (event.key === 'Enter') void openUrl() }}
+                />
+                <button className="bp-btn primary" type="button" disabled={!isRunning} onClick={() => void openUrl()}>
+                  <GlobeHemisphereWest size={15} weight="duotone" />打开
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="bp-surface">
+            <div className="bp-surface-head">
+              <div className="bp-surface-head-title">
+                <strong>标签页</strong>
+                <span>{isRunning ? `当前打开 ${tabs.length} 个标签页` : '实例未运行'}</span>
+              </div>
+              <button className="bp-btn sm" type="button" disabled={!isRunning} onClick={() => void loadTabs()}>
+                <ArrowsClockwise size={14} weight="regular" />刷新
+              </button>
+            </div>
+            <div className="bp-surface-body no-pad">
+              {tabs.length ? (
+                tabs.map((tab) => (
+                  <div className="bp-list-row" key={tab.tabId}>
+                    <Stack size={16} weight="duotone" style={{ color: 'var(--muted)' }} />
+                    <div className="bp-list-main">
+                      <strong>{tab.title || '无标题页面'}</strong>
+                      <small className="mono">{tab.url}</small>
+                    </div>
+                    <span className={`bp-pill${tab.active ? ' sage' : ''}`}>{tab.active ? '当前' : '后台'}</span>
+                    <ArrowSquareOut size={15} style={{ color: 'var(--muted)' }} />
+                  </div>
+                ))
+              ) : (
+                <div style={{ padding: '28px 18px', textAlign: 'center', color: 'var(--muted)' }}>
+                  <strong style={{ display: 'block', color: 'var(--text)', marginBottom: 4 }}>
+                    {isRunning ? '暂无标签页信息' : '实例未运行'}
+                  </strong>
+                  <span style={{ fontSize: 12 }}>
+                    {isRunning ? '调试接口就绪后点击刷新即可查看实时标签页。' : '启动实例后可实时管理标签页与执行页面操作。'}
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {activeTab === 'environment' ? <FishEnvironmentPanel profileId={profile.profileId} running={isRunning} /> : null}
+      {activeTab === 'cookies' ? <FishCookiePanel profileId={profile.profileId} profileName={profile.profileName} running={isRunning} ready={isRunning && profile.debugReady} /> : null}
+      {activeTab === 'snapshots' ? <FishSnapshotPanel profileId={profile.profileId} running={isRunning} /> : null}
+    </div>
+  )
 }

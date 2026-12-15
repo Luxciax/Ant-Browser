@@ -45,6 +45,9 @@ export const defaultS3Settings: S3Settings = {
 }
 
 const getBindings = async () => {
+  if (!(globalThis as any).go?.main?.App) {
+    return null
+  }
   try {
     return await import('../../../../wailsjs/go/main/App')
   } catch {

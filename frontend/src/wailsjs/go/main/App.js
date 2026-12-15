@@ -1057,3 +1057,43 @@ export function ValidateProxyConfig(arg1, arg2) {
 export function WaitInstanceDebugReady(arg1, arg2, arg3) {
   return window['go']['main']['App']['WaitInstanceDebugReady'](arg1, arg2, arg3);
 }
+
+export function BrowserFingerprintTemplatePickAndImportDir() {
+  return window['go']['main']['App']['BrowserFingerprintTemplatePickAndImportDir']();
+}
+
+export function BrowserFingerprintTemplateImportDir(arg1) {
+  return window['go']['main']['App']['BrowserFingerprintTemplateImportDir'](arg1);
+}
+
+export function BrowserFingerprintTemplateList(arg1) {
+  return window['go']['main']['App']['BrowserFingerprintTemplateList'](arg1);
+}
+
+export function BrowserFingerprintTemplateStats() {
+  return window['go']['main']['App']['BrowserFingerprintTemplateStats']();
+}
+
+export function BrowserFingerprintTemplateDelete(arg1) {
+  return window['go']['main']['App']['BrowserFingerprintTemplateDelete'](arg1);
+}
+
+export function BrowserFingerprintTemplateClearAll() {
+  return window['go']['main']['App']['BrowserFingerprintTemplateClearAll']();
+}
+
+export function BrowserProfileGetPersonaBinding(arg1) {
+  return window['go']['main']['App']['BrowserProfileGetPersonaBinding'](arg1);
+}
+
+export function BrowserProfileClearPersonaBinding(arg1) {
+  return window['go']['main']['App']['BrowserProfileClearPersonaBinding'](arg1);
+}
+
+export function BrowserProfileAssignRandomTemplate(arg1) {
+  return window['go']['main']['App']['BrowserProfileAssignRandomTemplate'](arg1);
+}
+
+export function BrowserProfileApplyFingerprintTemplate(arg1) {
+  return window['go']['main']['App']['BrowserProfileApplyFingerprintTemplate'](arg1);
+}

@@ -117,9 +117,10 @@ export function useBackupProgressEffects({
       })
     }
 
+    if (!(window as any).runtime?.EventsOn) return
     EventsOn('backup:export:progress', onExportProgress)
     return () => {
-      EventsOff('backup:export:progress')
+      if ((window as any).runtime?.EventsOff) EventsOff('backup:export:progress')
     }
   }, [setExportLogs, setExportProgress])
 
@@ -137,9 +138,10 @@ export function useBackupProgressEffects({
       setImportProgress(next)
     }
 
+    if (!(window as any).runtime?.EventsOn) return
     EventsOn('backup:import:progress', onImportProgress)
     return () => {
-      EventsOff('backup:import:progress')
+      if ((window as any).runtime?.EventsOff) EventsOff('backup:import:progress')
     }
   }, [setImportProgress])
 

@@ -26,7 +26,7 @@ export const resolveProfileStatus = (profile: BrowserProfile, starting: boolean,
 
 export function useBrowserListViewState() {
   const [viewMode, setViewMode] = useState<BrowserViewMode>(() => {
-    return (localStorage.getItem('browser:viewMode') as BrowserViewMode) || 'table'
+    return (localStorage.getItem('browser:viewMode') as BrowserViewMode) || 'card'
   })
   const [filters, setFilters] = useState<InstanceFilters>(() => {
     try {

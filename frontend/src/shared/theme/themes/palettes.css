@@ -1,0 +1,340 @@
+/* 方案 B+ · 8 套暖/冷配色完整 Token 体系（统一驱动 Fish Shell 与 Shared/Tailwind 组件） */
+
+:root {
+  --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --font-page: 26px;
+  --font-section: 16px;
+  --font-body: 13.5px;
+  --font-control: 13px;
+  --font-secondary: 12px;
+  --font-micro: 11px;
+
+  --rail-w: 64px;
+  --sidebar-w: 64px;
+  --topbar-h: 56px;
+
+  /* 语义状态色默认值（浅色基准） */
+  --red: #d45252;
+  --red-soft: #fdeeee;
+  --blue: #3b74d6;
+  --blue-soft: #ecf3ff;
+  --purple: #7860c8;
+  --purple-soft: #f2eefc;
+  --amber: #c97d1d;
+  --amber-soft: #fdf4e5;
+}
+
+/* ========== 1. Fish Apricot · 杏橙暖纸 (Warm Light · Default) ========== */
+:root,
+html[data-palette="apricot"] {
+  --bg: #fbfaf8;
+  --rail: #f7f4ef;
+  --sidebar: #f7f4ef;
+  --surface: #ffffff;
+  --surface-soft: #f6f3ee;
+  --surface-hover: #eee9e0;
+  --text: #221f1d;
+  --text-2: #5d5751;
+  --muted: #8e877f;
+  --line: #e8e1d7;
+  --line-strong: #d6cdc0;
+  --accent: #dd7938;
+  --accent-ink: #984815;
+  --accent-soft: #fff0e4;
+  --sage: #428d68;
+  --sage-soft: #eaf6ef;
+  --green: #428d68;
+  --green-soft: #eaf6ef;
+  --halo-1: rgba(221, 121, 56, 0.11);
+  --halo-2: rgba(155, 204, 181, 0.15);
+  --orb: linear-gradient(135deg, #b9d9cb, #f6d7bd, #f1bfb0);
+  --emb-1: linear-gradient(135deg, #cbe3d8, #f7dbc3);
+  --emb-2: linear-gradient(135deg, #d6e2f2, #f4d3cb);
+  --emb-3: linear-gradient(135deg, #e3d8f0, #cde4db);
+  --emb-ink: #221f1d;
+  --shadow-card: 0 1px 2px rgba(35, 32, 30, 0.04), 0 8px 22px rgba(35, 32, 30, 0.035);
+  --shadow-pop: 0 20px 50px rgba(35, 32, 30, 0.14);
+  --shadow: 0 8px 24px rgba(35, 32, 30, 0.06);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 2. Cream Latte · 焦糖奶咖 (Warm Light) ========== */
+html[data-palette="latte"] {
+  --bg: #f6f1e7;
+  --rail: #efe8db;
+  --sidebar: #efe8db;
+  --surface: #fffdf9;
+  --surface-soft: #f3ece0;
+  --surface-hover: #eae0cf;
+  --text: #2a221b;
+  --text-2: #625447;
+  --muted: #938372;
+  --line: #e4dacb;
+  --line-strong: #d1c3af;
+  --accent: #b86830;
+  --accent-ink: #7d4016;
+  --accent-soft: #fbead9;
+  --sage: #4b8668;
+  --sage-soft: #e8f3ec;
+  --green: #4b8668;
+  --green-soft: #e8f3ec;
+  --halo-1: rgba(184, 104, 48, 0.12);
+  --halo-2: rgba(218, 187, 144, 0.22);
+  --orb: linear-gradient(135deg, #dfd0b8, #eec8a3, #d6a882);
+  --emb-1: linear-gradient(135deg, #efe1cd, #e3c4a3);
+  --emb-2: linear-gradient(135deg, #d8e0d5, #ebd8c3);
+  --emb-3: linear-gradient(135deg, #e7d8cc, #d6cfc2);
+  --emb-ink: #2a221b;
+  --shadow-card: 0 1px 2px rgba(42, 34, 27, 0.05), 0 8px 22px rgba(42, 34, 27, 0.04);
+  --shadow-pop: 0 20px 50px rgba(42, 34, 27, 0.16);
+  --shadow: 0 8px 24px rgba(42, 34, 27, 0.07);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 3. Rose Sandstone · 暖砂陶玫 (Warm Light) ========== */
+html[data-palette="sandstone"] {
+  --bg: #faf6f4;
+  --rail: #f4edea;
+  --sidebar: #f4edea;
+  --surface: #ffffff;
+  --surface-soft: #f6f0ed;
+  --surface-hover: #ede4e0;
+  --text: #261f20;
+  --text-2: #615355;
+  --muted: #938385;
+  --line: #e9deda;
+  --line-strong: #d8c8c2;
+  --accent: #c75b64;
+  --accent-ink: #8d3139;
+  --accent-soft: #fdecef;
+  --sage: #468c74;
+  --sage-soft: #e9f5f0;
+  --green: #468c74;
+  --green-soft: #e9f5f0;
+  --halo-1: rgba(199, 91, 100, 0.10);
+  --halo-2: rgba(232, 193, 179, 0.20);
+  --orb: linear-gradient(135deg, #f3cfc9, #e9b4ba, #d8d8cc);
+  --emb-1: linear-gradient(135deg, #f4d4d2, #f3e3d3);
+  --emb-2: linear-gradient(135deg, #e3d7ec, #f2d1d6);
+  --emb-3: linear-gradient(135deg, #d6e5de, #efd5cf);
+  --emb-ink: #261f20;
+  --shadow-card: 0 1px 2px rgba(38, 31, 32, 0.04), 0 8px 22px rgba(38, 31, 32, 0.035);
+  --shadow-pop: 0 20px 50px rgba(38, 31, 32, 0.14);
+  --shadow: 0 8px 24px rgba(38, 31, 32, 0.06);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 4. Espresso Ember · 暖炭余烬 (Warm Dark) ========== */
+html[data-palette="espresso"] {
+  --bg: #141312;
+  --rail: #11100f;
+  --sidebar: #11100f;
+  --surface: #1c1a18;
+  --surface-soft: #23201d;
+  --surface-hover: #2c2824;
+  --text: #f4efe9;
+  --text-2: #c0b8ae;
+  --muted: #857d75;
+  --line: #2c2824;
+  --line-strong: #3d3731;
+  --accent: #ef9b62;
+  --accent-ink: #f7b98c;
+  --accent-soft: #312116;
+  --sage: #69bd93;
+  --sage-soft: #192820;
+  --green: #69bd93;
+  --green-soft: #192820;
+  --red: #e87c7c;
+  --red-soft: #331e1e;
+  --blue: #7ea8ec;
+  --blue-soft: #1a2538;
+  --purple: #ad94ea;
+  --purple-soft: #272038;
+  --amber: #eab15e;
+  --amber-soft: #302617;
+  --halo-1: rgba(239, 155, 98, 0.11);
+  --halo-2: rgba(105, 189, 147, 0.09);
+  --orb: linear-gradient(135deg, #b9d9cb, #f6d7bd, #f1bfb0);
+  --emb-1: linear-gradient(135deg, #2e3b35, #453427);
+  --emb-2: linear-gradient(135deg, #2c3645, #432f2c);
+  --emb-3: linear-gradient(135deg, #372e45, #293a35);
+  --emb-ink: #f4efe9;
+  --shadow-card: inset 0 1px 0 rgba(255, 248, 236, 0.045), 0 6px 18px rgba(0, 0, 0, 0.32);
+  --shadow-pop: inset 0 1px 0 rgba(255, 248, 236, 0.06), 0 24px 60px rgba(0, 0, 0, 0.6);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
+  --color-text-inverse: #141312;
+}
+
+/* ========== 5. Nordic Mist · 极简冰雾 (Cool Light) ========== */
+html[data-palette="nordic"] {
+  --bg: #f4f7fb;
+  --rail: #edf2f8;
+  --sidebar: #edf2f8;
+  --surface: #ffffff;
+  --surface-soft: #f3f6fa;
+  --surface-hover: #e7edf5;
+  --text: #18202c;
+  --text-2: #4c5a6e;
+  --muted: #7f8ea3;
+  --line: #dfe6f0;
+  --line-strong: #cbd5e3;
+  --accent: #356fd8;
+  --accent-ink: #1f4fa8;
+  --accent-soft: #eaf1fe;
+  --sage: #298c72;
+  --sage-soft: #e6f6f1;
+  --green: #298c72;
+  --green-soft: #e6f6f1;
+  --halo-1: rgba(53, 111, 216, 0.10);
+  --halo-2: rgba(116, 196, 214, 0.14);
+  --orb: linear-gradient(135deg, #bdd7f6, #c8e8e6, #d6dcf8);
+  --emb-1: linear-gradient(135deg, #cfe2fb, #d2ece8);
+  --emb-2: linear-gradient(135deg, #d8ddf8, #c7e2f5);
+  --emb-3: linear-gradient(135deg, #ccebe2, #d6e4fb);
+  --emb-ink: #18202c;
+  --shadow-card: 0 1px 2px rgba(24, 32, 44, 0.04), 0 8px 22px rgba(24, 32, 44, 0.035);
+  --shadow-pop: 0 20px 50px rgba(24, 32, 44, 0.14);
+  --shadow: 0 8px 24px rgba(24, 32, 44, 0.06);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 6. Sage Mint · 青瓷薄荷 (Cool Light) ========== */
+html[data-palette="mint"] {
+  --bg: #f3f8f6;
+  --rail: #ebf3f0;
+  --sidebar: #ebf3f0;
+  --surface: #ffffff;
+  --surface-soft: #f1f6f4;
+  --surface-hover: #e4eeea;
+  --text: #192521;
+  --text-2: #4b5f58;
+  --muted: #7e938b;
+  --line: #dce7e2;
+  --line-strong: #c6d7d0;
+  --accent: #26856c;
+  --accent-ink: #165e4b;
+  --accent-soft: #e4f5ef;
+  --sage: #2f8e68;
+  --sage-soft: #e6f6ee;
+  --green: #2f8e68;
+  --green-soft: #e6f6ee;
+  --halo-1: rgba(38, 133, 108, 0.11);
+  --halo-2: rgba(130, 196, 204, 0.16);
+  --orb: linear-gradient(135deg, #b5dfd0, #cbe6ee, #d4ead9);
+  --emb-1: linear-gradient(135deg, #c7eadc, #d4ecf0);
+  --emb-2: linear-gradient(135deg, #d2e4f4, #c8e9de);
+  --emb-3: linear-gradient(135deg, #dcead1, #c5e4e2);
+  --emb-ink: #192521;
+  --shadow-card: 0 1px 2px rgba(25, 37, 33, 0.04), 0 8px 22px rgba(25, 37, 33, 0.035);
+  --shadow-pop: 0 20px 50px rgba(25, 37, 33, 0.14);
+  --shadow: 0 8px 24px rgba(25, 37, 33, 0.06);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 7. Iris Slate · 暮色星黛 (Cool Light) ========== */
+html[data-palette="iris"] {
+  --bg: #f5f5fa;
+  --rail: #ededf6;
+  --sidebar: #ededf6;
+  --surface: #ffffff;
+  --surface-soft: #f3f3f9;
+  --surface-hover: #e8e7f3;
+  --text: #1d1d2b;
+  --text-2: #52526b;
+  --muted: #85859e;
+  --line: #e1e0ee;
+  --line-strong: #ceccdf;
+  --accent: #6156cb;
+  --accent-ink: #4238a6;
+  --accent-soft: #eeecfc;
+  --sage: #2d8b78;
+  --sage-soft: #e7f5f1;
+  --green: #2d8b78;
+  --green-soft: #e7f5f1;
+  --halo-1: rgba(97, 86, 203, 0.10);
+  --halo-2: rgba(130, 178, 229, 0.14);
+  --orb: linear-gradient(135deg, #cfc9f5, #c6dcf6, #e1d2f6);
+  --emb-1: linear-gradient(135deg, #dcd7fb, #cfe3fa);
+  --emb-2: linear-gradient(135deg, #cce8e6, #dad6fb);
+  --emb-3: linear-gradient(135deg, #e8d6f5, #cfdef7);
+  --emb-ink: #1d1d2b;
+  --shadow-card: 0 1px 2px rgba(29, 29, 43, 0.04), 0 8px 22px rgba(29, 29, 43, 0.035);
+  --shadow-pop: 0 20px 50px rgba(29, 29, 43, 0.14);
+  --shadow: 0 8px 24px rgba(29, 29, 43, 0.06);
+  --color-text-inverse: #ffffff;
+}
+
+/* ========== 8. Midnight Cobalt · 深海曜石 (Cool Dark) ========== */
+html[data-palette="cobalt"] {
+  --bg: #0e1117;
+  --rail: #0b0e13;
+  --sidebar: #0b0e13;
+  --surface: #151a23;
+  --surface-soft: #1b222e;
+  --surface-hover: #222b3a;
+  --text: #eef2f8;
+  --text-2: #aeb9cb;
+  --muted: #748299;
+  --line: #222a38;
+  --line-strong: #313d52;
+  --accent: #679ef8;
+  --accent-ink: #8eb8fa;
+  --accent-soft: #192842;
+  --sage: #50c49a;
+  --sage-soft: #142b25;
+  --green: #50c49a;
+  --green-soft: #142b25;
+  --red: #f07b7b;
+  --red-soft: #311c21;
+  --blue: #679ef8;
+  --blue-soft: #192842;
+  --purple: #a58cf0;
+  --purple-soft: #241f3a;
+  --amber: #ebb057;
+  --amber-soft: #2e2416;
+  --halo-1: rgba(103, 158, 248, 0.13);
+  --halo-2: rgba(80, 196, 154, 0.10);
+  --orb: linear-gradient(135deg, #8cbaf7, #89d4cb, #b7b8f8);
+  --emb-1: linear-gradient(135deg, #1d2d45, #1c3836);
+  --emb-2: linear-gradient(135deg, #252847, #1c3045);
+  --emb-3: linear-gradient(135deg, #193833, #222d44);
+  --emb-ink: #eef2f8;
+  --shadow-card: inset 0 1px 0 rgba(220, 235, 255, 0.055), 0 6px 18px rgba(0, 0, 0, 0.38);
+  --shadow-pop: inset 0 1px 0 rgba(220, 235, 255, 0.07), 0 24px 60px rgba(0, 0, 0, 0.65);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --color-text-inverse: #0e1117;
+}
+
+/* ========== 桥接 Shared/Tailwind 语义变量（全站单源） ========== */
+:root,
+html[data-palette] {
+  --color-bg-base: var(--bg);
+  --color-bg-surface: var(--surface);
+  --color-bg-elevated: var(--surface);
+  --color-bg-muted: var(--surface-soft);
+  --color-bg-subtle: var(--surface-soft);
+
+  --color-border-default: var(--line);
+  --color-border-muted: var(--line);
+  --color-border-strong: var(--line-strong);
+
+  --color-text-primary: var(--text);
+  --color-text-secondary: var(--text-2);
+  --color-text-muted: var(--muted);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-ink);
+  --color-accent-muted: var(--accent-soft);
+
+  --color-success: var(--sage);
+  --color-warning: var(--amber);
+  --color-error: var(--red);
+  --color-info: var(--blue);
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: var(--shadow);
+  --shadow-lg: var(--shadow-pop);
+}

@@ -3,7 +3,7 @@ import { FingerprintTemplateLibrarySection } from '../../modules/browser/compone
 import type { ApplyFingerprintTemplateResult } from '../../modules/browser/api/fingerprintTemplates'
 import { storedProfileIssue, type FingerprintBackend } from '../../modules/browser/utils/fingerprintAdapters'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, HelpCircle, RefreshCw } from 'lucide-react'
+import { ArrowsClockwise, CaretDown, CaretUp, Question } from './AppIcons'
 import {
   FINGERPRINT_PRESETS,
   PRESET_RESOLUTIONS,
@@ -132,7 +132,7 @@ function LegacyFishFingerprintEditor({ profileId, value, onChange, onSwitchToCle
       </div>
 
       <section className="fish-subpanel fish-seed-panel">
-        <div className="fish-subpanel-head"><strong>指纹种子</strong><button className="fish-link-btn" type="button" onClick={() => setSeedConfirmOpen(true)}><RefreshCw size={16} strokeWidth={1.8} />重新生成</button></div>
+        <div className="fish-subpanel-head"><strong>指纹种子</strong><button className="fish-link-btn" type="button" onClick={() => setSeedConfirmOpen(true)}><ArrowsClockwise size={15} weight="regular" />重新生成</button></div>
         <input className="fish-input" value={config.seed ?? ''} onChange={(event) => update({ seed: event.target.value || undefined })} placeholder="留空则启动时按实例 ID 自动生成" />
       </section>
 
@@ -179,7 +179,7 @@ function LegacyFishFingerprintEditor({ profileId, value, onChange, onSwitchToCle
       </section>
 
       <section className="fish-collapsible">
-        <div className="fish-collapsible-trigger"><button className="fish-collapsible-main" type="button" onClick={() => setAdvancedOpen((current) => !current)}><span>高级模式（原始参数）</span>{advancedOpen ? <ChevronUp size={16} strokeWidth={1.8} /> : <ChevronDown size={16} strokeWidth={1.8} />}</button><button className="fish-help-inline" type="button" aria-label="查看原始参数说明" onClick={() => setHelpOpen(true)}><HelpCircle size={16} strokeWidth={1.8} /></button></div>
+        <div className="fish-collapsible-trigger"><button className="fish-collapsible-main" type="button" onClick={() => setAdvancedOpen((current) => !current)}><span>高级模式（原始参数）</span>{advancedOpen ? <CaretUp size={15} weight="bold" /> : <CaretDown size={15} weight="bold" />}</button><button className="fish-help-inline" type="button" aria-label="查看原始参数说明" onClick={() => setHelpOpen(true)}><Question size={15} weight="regular" /></button></div>
         {advancedOpen ? <div className="fish-collapsible-body"><p>未建模参数会保留；本地实测无效的旧版细项保存时移除。</p><textarea className="fish-textarea" rows={7} value={advancedText} onChange={(event) => { const args = event.target.value.split('\n').map((item) => item.trim()).filter(Boolean); const parsed = deserialize(args); setConfig(parsed); onChange(serialize(parsed)) }} /></div> : null}
       </section>
 

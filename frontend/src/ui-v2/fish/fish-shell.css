@@ -1,21 +1,12 @@
 .ui-v2 {
-  --bg:#fff;--surface:#fff;--surface-soft:#faf9f7;--surface-hover:#f5f3f0;--sidebar:#fff;
-  --text:#262422;--text-2:#5f5b57;--muted:#9a948e;--line:#e8e4df;--line-strong:#dbd5ce;
-  --accent:#e89457;--accent-soft:#fff3e8;--green:#4c9a73;--green-soft:#ecf7f0;--red:#d85e5e;--red-soft:#fff0f0;
-  --blue:#5e88c9;--blue-soft:#eef4ff;--purple:#8c72c9;--purple-soft:#f4efff;--shadow:0 8px 30px rgba(45,39,34,.06);
-  --font-page:32px;--font-section:18px;--font-body:14px;--font-control:13px;--font-secondary:12px;--font-micro:11px;
-  --sidebar-w:236px;--topbar-h:58px;
-  min-height:100vh;background:var(--bg);color:var(--text);
-  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
-  font-size:var(--font-body);
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--font-body);
 }
-[data-theme="dark"] .ui-v2 {
-  --bg:#151413;--surface:#1b1a19;--surface-soft:#201f1d;--surface-hover:#282623;--sidebar:#171615;
-  --text:#f2efec;--text-2:#c6c0b9;--muted:#8d8780;--line:#2c2926;--line-strong:#3a3530;
-  --accent:#efa267;--accent-soft:#30231a;--green:#71bb91;--green-soft:#1d2b23;--red:#e47c7c;--red-soft:#321f1f;
-  --blue:#82a6dd;--blue-soft:#1d2633;--purple:#a58ce1;--purple-soft:#282136;--shadow:none;
-}
-.ui-v2 *{box-sizing:border-box}.ui-v2 button,.ui-v2 input,.ui-v2 select,.ui-v2 textarea{font:inherit;color:inherit}
+.ui-v2 * { box-sizing: border-box; }
+.ui-v2 input, .ui-v2 select, .ui-v2 textarea { font: inherit; color: inherit; }
 .ui-v2-shell{min-height:100vh;display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr);background:var(--bg)}
 .ui-v2-sidebar{position:sticky;top:0;height:100vh;padding:10px 10px 12px;border-right:1px solid var(--line);background:var(--sidebar);display:flex;flex-direction:column;z-index:40}
 .ui-v2-brand{height:43px;display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:760;letter-spacing:-.02em}

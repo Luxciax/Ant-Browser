@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Save, ShieldCheck } from 'lucide-react'
+import { ArrowsClockwise, FloppyDisk, ShieldCheck } from './AppIcons'
 import type { BrowserEnvironmentViewV2, BrowserNetworkPolicyV2 } from '../../modules/browser/types'
 import {
   applyBrowserEnvironmentTemplate,
@@ -30,13 +30,13 @@ export function FishEnvironmentPanel({profileId,running}:{profileId:string;runni
         <div><span>Launch Receipt</span><strong>{view.launchReceipt?String((view.launchReceipt as any)?.state||(view.launchReceipt as any)?.status||'存在'):'暂无'}</strong></div>
         <div><span>Runtime Evidence</span><strong>{view.runtimeEvidence?'已有显式证据':'未验证'}</strong></div>
       </div></section>
-      <section className="fish-panel"><div className="fish-panel-head"><div><strong>模板兼容性</strong><span>eligible 与 verified 分离。</span></div><ShieldCheck size={17}/></div><div className="fish-panel-body fish-summary-list">
+      <section className="fish-panel"><div className="fish-panel-head"><div><strong>模板兼容性</strong><span>eligible 与 verified 分离。</span></div><ShieldCheck size={17} weight="duotone"/></div><div className="fish-panel-body fish-summary-list">
         <div><span>状态</span><strong>{compatibility?.status||'unbound'}</strong></div><div><span>Eligible</span><strong>{compatibility?.eligible?'是':'否'}</strong></div><div><span>Verified</span><strong>{compatibility?.verified?'是':'否'}</strong></div><div><span>Target OS</span><strong>{compatibility?.targetOS||'—'}</strong></div><div><span>Device Class</span><strong>{compatibility?.deviceClass||'—'}</strong></div>
         {compatibility?.reasons?.length?<div className="fish-inline-note">{compatibility.reasons.join('；')}</div>:null}
       </div></section>
     </div>
-    <section className="fish-panel"><div className="fish-panel-head"><div><strong>环境模板</strong><span>模板 revision 会冻结到环境；运行中不允许直接修改受管环境。</span></div><div className="fish-panel-actions"><button className="fish-btn" onClick={()=>void load()}><RefreshCw size={15}/>刷新</button></div></div><div className="fish-panel-body fish-template-grid">{view.templates.map(t=><button key={t.id} disabled={busy||running} className={`fish-template-card${boundTemplate===t.id?' active':''}`} onClick={()=>void applyTemplate(t.id)}><strong>{t.name}</strong><span>{t.description}</span><small>{t.targetOS||'通用'} · {t.deviceClass||'通用'} · rev {t.revision}</small></button>)}</div></section>
-    <section className="fish-panel"><div className="fish-panel-head"><div><strong>NetworkPolicy</strong><span>代理失败默认 fail-closed；WebRTC、DNS 和 locale linkage 显式配置。</span></div><div className="fish-panel-actions"><button className="fish-btn primary" disabled={busy||running} onClick={()=>void savePolicy()}><Save size={15}/>保存</button></div></div><div className="fish-panel-body">
+    <section className="fish-panel"><div className="fish-panel-head"><div><strong>环境模板</strong><span>模板 revision 会冻结到环境；运行中不允许直接修改受管环境。</span></div><div className="fish-panel-actions"><button className="fish-btn" onClick={()=>void load()}><ArrowsClockwise size={15} weight="regular"/>刷新</button></div></div><div className="fish-panel-body fish-template-grid">{view.templates.map(t=><button key={t.id} disabled={busy||running} className={`fish-template-card${boundTemplate===t.id?' active':''}`} onClick={()=>void applyTemplate(t.id)}><strong>{t.name}</strong><span>{t.description}</span><small>{t.targetOS||'通用'} · {t.deviceClass||'通用'} · rev {t.revision}</small></button>)}</div></section>
+    <section className="fish-panel"><div className="fish-panel-head"><div><strong>NetworkPolicy</strong><span>代理失败默认 fail-closed；WebRTC、DNS 和 locale linkage 显式配置。</span></div><div className="fish-panel-actions"><button className="fish-btn primary" disabled={busy||running} onClick={()=>void savePolicy()}><FloppyDisk size={15} weight="duotone"/>保存</button></div></div><div className="fish-panel-body">
       {running?<div className="fish-alert warn"><strong>实例运行中</strong><span>停止实例后才能修改 NetworkPolicy。</span></div>:null}
       <div className="fish-form-grid three">
         <label className="fish-setting-row compact"><div><strong>Fail Closed</strong><span>代理配置失败时禁止静默直连</span></div><input type="checkbox" checked={policy.failClosed} onChange={e=>setPolicy({...policy,failClosed:e.target.checked})}/></label>

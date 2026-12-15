@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Copy, Fingerprint, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Fingerprint, Sparkle } from './AppIcons'
 import type { BrowserProfile, BrowserProfileAutomationTarget, BrowserProfileCopyOptions } from '../../modules/browser/types'
 import { copyBrowserProfile, fetchBrowserProfiles } from '../../modules/browser/api'
 import {
@@ -70,11 +70,20 @@ export function FishBrowserCopyPage() {
 
   if (loading) return <div className="fish-content"><div className="fish-empty"><strong>正在读取实例</strong><span>准备复制来源与默认选项。</span></div></div>
 
-  return <div className="fish-content fish-copy-content">
-    <div className="fish-edit-hero fish-copy-hero">
-      <div><span className="fish-eyebrow">复制实例</span><h1>保留业务配置，重新生成需要变化的指纹。</h1><p>复制不会改动源实例；自动化模式只处理你明确选择的指纹范围。</p></div>
-      <div className="fish-edit-actions"><Link className="fish-btn" to="/browser/list"><ArrowLeft size={16} strokeWidth={1.8} />返回</Link><button className="fish-btn primary" type="button" disabled={!valid || saving} onClick={() => void handleCopy()}><Copy size={16} strokeWidth={1.8} />{saving ? '复制中' : '生成副本'}</button></div>
-    </div>
+  return (
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div>
+          <h1>复制环境</h1>
+          <p>保留源环境的代理、标签与基础设置，按需直接复用或重新生成独立指纹组合。</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Link className="bp-btn" to="/browser/list"><ArrowLeft size={15} weight="regular" />返回</Link>
+          <button className="bp-btn primary" type="button" disabled={!valid || saving} onClick={() => void handleCopy()}>
+            <Copy size={15} weight="duotone" />{saving ? '复制中…' : '生成副本'}
+          </button>
+        </div>
+      </section>
 
     <div className="fish-editor-grid fish-copy-grid">
       <main className="fish-editor-main">
@@ -87,13 +96,13 @@ export function FishBrowserCopyPage() {
           <div className="fish-panel-head"><div><strong>复制方式</strong><span>直接复制保持原指纹；自动化指纹会按选定类别重新处理。</span></div></div>
           <div className="fish-panel-body">
             <div className="fish-copy-mode-grid">
-              <button className={`fish-copy-mode${copyOptions.mode === 'regular' ? ' active' : ''}`} type="button" onClick={() => setMode('regular')}><span className="fish-copy-mode-icon"><Copy size={20} strokeWidth={1.8} /></span><span><strong>直接复制</strong><small>完整保留源实例当前的指纹参数。</small></span>{copyOptions.mode === 'regular' ? <Check size={16} strokeWidth={1.8} /> : null}</button>
-              <button className={`fish-copy-mode${copyOptions.mode === 'auto_fingerprint' ? ' active' : ''}`} type="button" onClick={() => setMode('auto_fingerprint')}><span className="fish-copy-mode-icon accent"><Sparkles size={20} strokeWidth={1.8} /></span><span><strong>自动化指纹</strong><small>按你选择的范围生成新的指纹组合。</small></span>{copyOptions.mode === 'auto_fingerprint' ? <Check size={16} strokeWidth={1.8} /> : null}</button>
+              <button className={`fish-copy-mode${copyOptions.mode === 'regular' ? ' active' : ''}`} type="button" onClick={() => setMode('regular')}><span className="fish-copy-mode-icon"><Copy size={20} weight="duotone" /></span><span><strong>直接复制</strong><small>完整保留源实例当前的指纹参数。</small></span>{copyOptions.mode === 'regular' ? <Check size={16} weight="bold" /> : null}</button>
+              <button className={`fish-copy-mode${copyOptions.mode === 'auto_fingerprint' ? ' active' : ''}`} type="button" onClick={() => setMode('auto_fingerprint')}><span className="fish-copy-mode-icon accent"><Sparkle size={20} weight="duotone" /></span><span><strong>自动化指纹</strong><small>按你选择的范围生成新的指纹组合。</small></span>{copyOptions.mode === 'auto_fingerprint' ? <Check size={16} weight="bold" /> : null}</button>
             </div>
 
             {copyOptions.mode === 'auto_fingerprint' ? <div className="fish-copy-targets"><div className="fish-copy-targets-head"><div><strong>自动化哪些指纹</strong><small>至少选择一项；默认只生成新的指纹种子。</small></div><span>{copyOptions.automationTargets.length} / {BROWSER_PROFILE_AUTOMATION_TARGET_OPTIONS.length}</span></div><div className="fish-copy-target-grid">{BROWSER_PROFILE_AUTOMATION_TARGET_OPTIONS.map((option) => {
               const checked = copyOptions.automationTargets.includes(option.value)
-              return <button className={`fish-copy-target${checked ? ' active' : ''}`} type="button" key={option.value} onClick={() => toggleTarget(option.value)}><span className={`fish-copy-check${checked ? ' active' : ''}`}>{checked ? <Check size={16} strokeWidth={1.8} /> : null}</span><span><strong>{option.label}</strong><small>{option.detail}</small></span></button>
+              return <button className={`fish-copy-target${checked ? ' active' : ''}`} type="button" key={option.value} onClick={() => toggleTarget(option.value)}><span className={`fish-copy-check${checked ? ' active' : ''}`}>{checked ? <Check size={14} weight="bold" /> : null}</span><span><strong>{option.label}</strong><small>{option.detail}</small></span></button>
             })}</div>{!isBrowserProfileCopyOptionsValid(copyOptions) ? <div className="fish-validation error"><strong>至少选择一个自动化指纹项</strong><div><span>否则无法生成有效的自动化副本。</span></div></div> : null}</div> : null}
           </div>
         </section>
@@ -101,8 +110,9 @@ export function FishBrowserCopyPage() {
 
       <aside className="fish-editor-aside">
         <section className="fish-panel sticky"><div className="fish-panel-head"><div><strong>副本摘要</strong><span>生成前的最终范围。</span></div></div><div className="fish-panel-body fish-summary-list"><div><span>源实例</span><strong>{sourceProfile?.profileName || '—'}</strong></div><div><span>新名称</span><strong>{targetName.trim() || '—'}</strong></div><div><span>复制方式</span><strong>{copyOptions.mode === 'regular' ? '直接复制' : '自动化指纹'}</strong></div><div><span>自动化范围</span><strong>{copyOptions.mode === 'regular' ? '不修改指纹' : `${copyOptions.automationTargets.length} 项`}</strong></div><div><span>源指纹参数</span><strong>{sourceProfile?.fingerprintArgs.length ?? 0} 项</strong></div><div><span>源代理</span><strong>{sourceProfile?.proxyId || sourceProfile?.proxyConfig || 'DIRECT'}</strong></div></div></section>
-        <div className="fish-side-note"><Fingerprint size={20} strokeWidth={1.8} /><div><strong>源实例不会被修改</strong><span>副本会生成新的实例 ID、用户数据目录和快捷码；所选指纹项按现有复制业务规则处理。</span></div></div>
+        <div className="fish-side-note"><Fingerprint size={22} weight="duotone" /><div><strong>源实例不会被修改</strong><span>副本会生成新的实例 ID、用户数据目录和快捷码；所选指纹项按现有复制业务规则处理。</span></div></div>
       </aside>
     </div>
-  </div>
+    </div>
+  )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, RefreshCw, Save, ShieldCheck } from 'lucide-react'
+import { ArrowsClockwise, DownloadSimple, FloppyDisk, ShieldCheck } from './AppIcons'
 import { toast } from '../../shared/components'
 import { themeConfigs, useTheme, type ThemeType } from '../../shared/theme'
 import {
@@ -220,37 +220,133 @@ export function FishSettingsPage() {
   }
 
   return (
-    <div className="fish-content fish-module-content">
-      <section className="fish-module-hero">
-        <div><span className="fish-eyebrow">设置</span><h1>应用设置</h1><p>主题、自动化、备份与运行参数。</p></div>
-      </section>
-      <section className="fish-module-strip">
-        <div><span>当前主题</span><strong>{themeConfigs.find((item) => item.id === theme)?.name || theme}</strong></div>
-        <div><span>自动化</span><strong>{automation.settings.enabled ? '开启' : '关闭'}</strong></div>
-        <div><span>运行时</span><strong>{automation.status.ready ? 'Ready' : automation.status.installed ? 'Installed' : 'Not installed'}</strong></div>
-        <div><span>Launch API</span><strong>{launch.ready ? `${launch.port}` : '未就绪'}</strong></div>
-      </section>
-      <div className="fish-module-toolbar">
-        <div className="fish-segments">
-          {([['general', '通用'], ['automation', '自动化'], ['backup', '备份与系统'], ['advanced', '高级']] as [Tab, string][]).map(([value, label]) => (
-            <button className={tab === value ? 'active' : ''} key={value} onClick={() => setTab(value)}>{label}</button>
-          ))}
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div>
+          <h1>系统设置</h1>
+          <p>管理 8 套暖冷配色工坊、自动化运行时、备份入口与高级运行参数。</p>
         </div>
+        <div className="bp-kpi-strip">
+          <div className="bp-kpi-pill"><span>当前主题</span><strong>{themeConfigs.find((item) => item.id === theme)?.name || theme}</strong></div>
+          <div className={`bp-kpi-pill${automation.settings.enabled ? ' sage' : ''}`}><span>自动化</span><strong>{automation.settings.enabled ? '开启' : '关闭'}</strong></div>
+          <div className="bp-kpi-pill"><span>运行时</span><strong>{automation.status.ready ? 'Ready' : automation.status.installed ? 'Installed' : 'Not installed'}</strong></div>
+          <div className="bp-kpi-pill"><span>Launch API</span><strong>{launch.ready ? `:${launch.port}` : '未就绪'}</strong></div>
+        </div>
+      </section>
+      <div className="bp-tabs" role="tablist">
+        {([['general', '通用与外观'], ['automation', '自动化与 API'], ['backup', '备份与系统'], ['advanced', '高级参数']] as [Tab, string][]).map(([value, label]) => (
+          <button type="button" className={tab === value ? 'active' : ''} key={value} onClick={() => setTab(value)}>{label}</button>
+        ))}
       </div>
 
       {tab === 'general' ? (
         <section className="fish-module-section fish-form-grid">
           <div className="fish-module-section-head">
             <div><strong>应用与外观</strong><span>保存在本地应用设置中。</span></div>
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><Save size={16} strokeWidth={1.8} />{saving ? '保存中' : '保存'}</button>
+            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />{saving ? '保存中' : '保存'}</button>
           </div>
           <div className="fish-form-grid two">
             <label className="fish-field"><span>应用名称</span><input className="fish-input" value={settings.appName} onChange={(event) => setSettings({ ...settings, appName: event.target.value })} /></label>
             <label className="fish-field"><span>语言</span><select className="fish-select" value={settings.language} onChange={(event) => setSettings({ ...settings, language: event.target.value })}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></label>
           </div>
           <label className="fish-field"><span>应用描述</span><textarea className="fish-textarea compact" rows={3} value={settings.appDescription} onChange={(event) => setSettings({ ...settings, appDescription: event.target.value })} /></label>
-          <div className="fish-setting-list">
-            {themeConfigs.map((item) => <div className="fish-setting-row" key={item.id}><div><strong>{item.name}</strong><span>{item.description}</span></div><button className={`fish-btn${theme === item.id ? ' active' : ''}`} onClick={() => setTheme(item.id as ThemeType)}>{theme === item.id ? '当前' : '使用'}</button></div>)}
+          <div className="fish-field" style={{ gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 640, color: 'var(--text)' }}>主题与配色工坊（8 套暖冷主题）</span>
+              <span className="bp-pill accent">{themeConfigs.find((item) => item.id === theme)?.name}</span>
+            </div>
+
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--muted)', marginBottom: 8 }}>暖色系 · Warm Palettes</div>
+                <div className="bp-pal-grid">
+                  {themeConfigs.filter((item) => item.family === 'warm').map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`bp-pal-card${theme === item.id ? ' active' : ''}`}
+                      onClick={() => {
+                        setTheme(item.id as ThemeType)
+                        setSettings((prev) => (prev ? { ...prev, theme: item.id as ThemeType } : prev))
+                      }}
+                    >
+                      <div className="bp-pal-preview" style={{ background: item.swatches[0] }}>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 650,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: item.swatches[1],
+                            color: item.mode === 'dark' ? '#f4efe9' : '#221f1d',
+                            border: '1px solid rgba(128,128,128,.22)',
+                          }}
+                        >
+                          {item.mode === 'dark' ? '深色' : '浅色'}
+                        </span>
+                        <div className="bp-pal-chips">
+                          {item.swatches.map((color, idx) => (
+                            <span key={`${item.id}-${idx}`} style={{ background: color }} />
+                          ))}
+                        </div>
+                      </div>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <strong style={{ fontSize: 13, color: 'var(--text)' }}>{item.name}</strong>
+                          <small className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{item.enName}</small>
+                        </div>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.45 }}>{item.description}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--muted)', marginBottom: 8 }}>冷色系 · Cool Palettes</div>
+                <div className="bp-pal-grid">
+                  {themeConfigs.filter((item) => item.family === 'cool').map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={`bp-pal-card${theme === item.id ? ' active' : ''}`}
+                      onClick={() => {
+                        setTheme(item.id as ThemeType)
+                        setSettings((prev) => (prev ? { ...prev, theme: item.id as ThemeType } : prev))
+                      }}
+                    >
+                      <div className="bp-pal-preview" style={{ background: item.swatches[0] }}>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 650,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: item.swatches[1],
+                            color: item.mode === 'dark' ? '#eef2f8' : '#18202c',
+                            border: '1px solid rgba(128,128,128,.22)',
+                          }}
+                        >
+                          {item.mode === 'dark' ? '深色' : '浅色'}
+                        </span>
+                        <div className="bp-pal-chips">
+                          {item.swatches.map((color, idx) => (
+                            <span key={`${item.id}-${idx}`} style={{ background: color }} />
+                          ))}
+                        </div>
+                      </div>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <strong style={{ fontSize: 13, color: 'var(--text)' }}>{item.name}</strong>
+                          <small className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{item.enName}</small>
+                        </div>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.45 }}>{item.description}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
           <div className="fish-setting-row"><div><strong>通知</strong><span>显示应用通知与异常提醒。</span></div><FishSwitch checked={settings.enableNotifications} onChange={(value) => setSettings({ ...settings, enableNotifications: value })} /></div>
           <div className="fish-setting-row"><div><strong>自动保存</strong><span>允许编辑页周期性保存草稿。</span></div><FishSwitch checked={settings.enableAutoSave} onChange={(value) => setSettings({ ...settings, enableAutoSave: value })} /></div>
@@ -269,10 +365,10 @@ export function FishSettingsPage() {
           </div>
           <div className="fish-setting-row"><div><strong>允许 TypeScript 构建</strong><span>导入脚本包时允许 TS 编译。</span></div><FishSwitch checked={automation.settings.allowTypeScriptBuild} onChange={(value) => void saveTypeScriptBuild(value)} /></div>
           <div className="fish-inline-actions">
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveRuntime(automation.settings.nodeSource as AutomationNodeSource)}><Save size={16} strokeWidth={1.8} />保存运行时设置</button>
-            <button className="fish-btn" onClick={() => void probe()}><RefreshCw size={16} strokeWidth={1.8} />检测系统 Node</button>
-            <button className="fish-btn" onClick={() => void selfCheck()}><ShieldCheck size={16} strokeWidth={1.8} />运行时自检</button>
-            <button className="fish-btn" disabled={action === 'runtime'} onClick={() => void installRuntime()}><Download size={16} strokeWidth={1.8} />{action === 'runtime' ? '安装中' : '安装运行时'}</button>
+            <button className="fish-btn primary" disabled={saving} onClick={() => void saveRuntime(automation.settings.nodeSource as AutomationNodeSource)}><FloppyDisk size={15} weight="duotone" />保存运行时设置</button>
+            <button className="fish-btn" onClick={() => void probe()}><ArrowsClockwise size={15} weight="regular" />检测系统 Node</button>
+            <button className="fish-btn" onClick={() => void selfCheck()}><ShieldCheck size={15} weight="duotone" />运行时自检</button>
+            <button className="fish-btn" disabled={action === 'runtime'} onClick={() => void installRuntime()}><DownloadSimple size={15} weight="duotone" />{action === 'runtime' ? '安装中' : '安装运行时'}</button>
           </div>
           {nodeProbe ? <div className={`fish-inline-note${nodeProbe.ok ? ' success' : ' danger'}`}>{nodeProbe.ok ? `${nodeProbe.path} · ${nodeProbe.version}` : '系统 Node 不可用'}</div> : null}
           {runtimeCheck ? <div className={`fish-inline-note${runtimeCheck.ok ? ' success' : ' danger'}`}>{runtimeCheck.ok ? `Node ${runtimeCheck.nodeVersion} · Playwright ${runtimeCheck.playwrightVersion}` : '自动化运行时自检未通过'}</div> : null}
@@ -309,7 +405,7 @@ export function FishSettingsPage() {
         <section className="fish-module-section fish-form-grid">
           <div className="fish-module-section-head">
             <div><strong>高级运行参数</strong><span>这些设置主要影响应用自身资源与日志策略。</span></div>
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><Save size={16} strokeWidth={1.8} />保存</button>
+            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />保存</button>
           </div>
           <div className="fish-form-grid two">
             <label className="fish-field"><span>最大上传 MB</span><input className="fish-input" type="number" min={1} value={settings.maxUploadSize} onChange={(event) => setSettings({ ...settings, maxUploadSize: Number(event.target.value) || 10 })} /></label>

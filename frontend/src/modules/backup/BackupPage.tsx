@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Clock3, Settings2, Upload } from 'lucide-react'
+import { Clock, GearSix, UploadSimple } from '../../ui-v2/fish/AppIcons'
 
-import { Button, Progress, toast } from '../../shared/components'
+import { Progress, toast } from '../../shared/components'
 import { NotificationMessage } from '../../shared/notifications/NotificationMessage'
 import { BackupImportModal } from './components/BackupImportModal'
 import { ScheduledBackupModal } from './components/ScheduledBackupModal'
@@ -433,53 +433,72 @@ export function BackupPage() {
   }
 
   return (
-    <div className="w-full space-y-4 animate-fade-in">
+    <div className="bp-content space-y-4">
+      <section className="bp-hero">
+        <div>
+          <h1>备份中心</h1>
+          <p>统一管理本地目录、OpenList 与 S3 对象存储备份、定时计划及冲突恢复。</p>
+        </div>
+        <div className="bp-kpi-strip">
+          <div className={`bp-kpi-pill${localBackupDirectory.trim() ? ' sage' : ''}`}>
+            <span>本地目录</span>
+            <strong>{localBackupDirectory.trim() ? '已配置' : '未配置'}</strong>
+          </div>
+          <div className={`bp-kpi-pill${openListConnection ? ' sage' : ''}`}>
+            <span>OpenList</span>
+            <strong>{openListConnection ? '已连接' : '未配置'}</strong>
+          </div>
+          <div className={`bp-kpi-pill${s3Connection ? ' sage' : ''}`}>
+            <span>S3</span>
+            <strong>{s3Connection ? s3Connection.bucket : '未配置'}</strong>
+          </div>
+        </div>
+      </section>
+
       {exportProgress && (
-        <div className="space-y-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-3 shadow-[var(--shadow-xs)]" role="status" aria-live="polite">
-          <div className="flex items-start justify-between gap-3">
-            <NotificationMessage message={exportProgress.message} context='backup' className="min-w-0 flex-1 text-[var(--color-text-secondary)]" />
-            <span className={exportProgress.phase === 'error' ? 'shrink-0 text-xs font-medium text-[var(--color-error)]' : exportProgress.phase === 'warning' ? 'shrink-0 text-xs font-medium text-[var(--color-warning)]' : exportProgress.phase === 'done' ? 'shrink-0 text-xs font-medium text-[var(--color-success)]' : 'shrink-0 text-xs font-medium text-[var(--color-text-muted)]'}>
+        <section className="bp-surface" role="status" aria-live="polite">
+          <div className="bp-surface-head">
+            <NotificationMessage message={exportProgress.message} context='backup' className="min-w-0 flex-1 text-[var(--text-2)]" />
+            <span className={`bp-pill mono${exportProgress.phase === 'error' ? ' danger' : exportProgress.phase === 'warning' ? ' warn' : exportProgress.phase === 'done' ? ' sage' : ''}`}>
               {exportProgress.phase === 'error' ? '失败' : exportProgress.phase === 'warning' ? '警告' : exportProgress.phase === 'done' ? '完成' : `${exportProgress.progress}%`}
             </span>
           </div>
-          <Progress
-            percent={exportProgress.progress}
-            size="sm"
-            status={exportProgress.phase === 'error' ? 'error' : exportProgress.phase === 'warning' ? 'warning' : exportProgress.phase === 'done' ? 'success' : 'normal'}
-            showInfo={false}
-          />
-          {exportProgress.phase === 'uploading' && exportProgress.totalBytes && exportProgress.totalBytes > 0 && (
-            <div className="flex items-center justify-between gap-3 text-xs text-[var(--color-text-muted)]">
-              <span>
-                已上传 {formatBackupBytes(exportProgress.bytesTransferred)} / {formatBackupBytes(exportProgress.totalBytes)}
-              </span>
-              <span>速度 {formatBackupRate(exportProgress.bytesPerSecond)}</span>
-            </div>
-          )}
-          {exportLogs.length > 0 && (
-            <div className="rounded-lg border border-[var(--color-border-muted)] bg-[var(--color-bg-muted)] px-3 py-2">
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-medium text-[var(--color-text-secondary)]">过程记录</span>
-                <span className="text-[var(--color-text-muted)]">{exportLogs.length} 条</span>
+          <div className="bp-surface-body">
+            <Progress
+              percent={exportProgress.progress}
+              size="sm"
+              status={exportProgress.phase === 'error' ? 'error' : exportProgress.phase === 'warning' ? 'warning' : exportProgress.phase === 'done' ? 'success' : 'normal'}
+              showInfo={false}
+            />
+            {exportProgress.phase === 'uploading' && exportProgress.totalBytes && exportProgress.totalBytes > 0 && (
+              <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted)' }}>
+                <span>已上传 {formatBackupBytes(exportProgress.bytesTransferred)} / {formatBackupBytes(exportProgress.totalBytes)}</span>
+                <span>速度 {formatBackupRate(exportProgress.bytesPerSecond)}</span>
               </div>
-              <div ref={exportLogsRef} className="max-h-36 space-y-1 overflow-y-auto pr-1">
-                {exportLogs.map(item => (
-                  <div key={item.id} className="min-w-0 rounded-md bg-[var(--color-bg-surface)] px-2 py-1">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span className="shrink-0 pt-0.5 font-mono text-[10px] leading-5 text-[var(--color-text-muted)]">{item.time}</span>
+            )}
+            {exportLogs.length > 0 && (
+              <div className="bp-drawer-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4>过程记录</h4>
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{exportLogs.length} 条</span>
+                </div>
+                <div ref={exportLogsRef} style={{ maxHeight: 150, overflow: 'auto', display: 'grid', gap: 6 }}>
+                  {exportLogs.map(item => (
+                    <div key={item.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 8px', borderRadius: 8, background: 'var(--surface)' }}>
+                      <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', paddingTop: 2 }}>{item.time}</span>
                       <NotificationMessage
                         message={item.text}
                         context='backup'
                         compact
-                        className={item.phase === 'error' ? 'min-w-0 flex-1 text-[var(--color-error)]' : item.phase === 'warning' ? 'min-w-0 flex-1 text-[var(--color-warning)]' : item.phase === 'done' ? 'min-w-0 flex-1 text-[var(--color-success)]' : 'min-w-0 flex-1 text-[var(--color-text-secondary)]'}
+                        className={item.phase === 'error' ? 'min-w-0 flex-1 text-[var(--red)]' : item.phase === 'warning' ? 'min-w-0 flex-1 text-[var(--amber)]' : item.phase === 'done' ? 'min-w-0 flex-1 text-[var(--sage)]' : 'min-w-0 flex-1 text-[var(--text-2)]'}
                       />
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
       )}
 
       <BackupHistoryTable
@@ -489,24 +508,23 @@ export function BackupPage() {
         onBusyChange={setHistoryBusy}
         onLocalDirectoryChange={setLocalBackupDirectory}
         actions={(
-          <div className="flex max-w-full flex-wrap items-center justify-end gap-2" aria-label="备份操作">
-            <Button
-              size="sm"
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }} aria-label="备份操作">
+            <button
+              type="button"
+              className="bp-btn sm primary"
               onClick={() => {
                 setPendingProfileIds([])
                 setBackupScopeModalOpen(true)
               }}
-              loading={actionLoading === 'export'}
               disabled={remoteBackupBusy || scheduledBackupBusy || actionLoading !== 'none'}
               title="选择备份类型并开始备份"
             >
-              <Upload className="h-4 w-4" />
-              备份
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!border-[var(--color-border-default)] !bg-[var(--color-bg-muted)] !text-[var(--color-text-primary)] hover:!border-[var(--color-border-strong)] hover:!bg-[var(--color-border-default)]"
+              <UploadSimple size={14} weight="bold" />
+              {actionLoading === 'export' ? '备份中…' : '备份'}
+            </button>
+            <button
+              type="button"
+              className="bp-btn sm"
               onClick={() => {
                 setImportProgress(null)
                 setImportModalOpen(true)
@@ -514,13 +532,12 @@ export function BackupPage() {
               disabled={remoteBackupBusy || scheduledBackupBusy || actionLoading !== 'none'}
               title="导入本地 ZIP 备份"
             >
-              <Upload className="h-4 w-4" />
+              <UploadSimple size={14} weight="duotone" />
               导入
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!border-[var(--color-border-default)] !bg-[var(--color-bg-muted)] !text-[var(--color-text-primary)] hover:!border-[var(--color-border-strong)] hover:!bg-[var(--color-border-default)]"
+            </button>
+            <button
+              type="button"
+              className="bp-btn sm"
               onClick={() => {
                 openListConfigurationCompletedRef.current = false
                 setPendingBackupTypes(null)
@@ -529,20 +546,19 @@ export function BackupPage() {
               disabled={remoteBackupBusy || scheduledBackupBusy || actionLoading !== 'none'}
               title="配置备份渠道"
             >
-              <Settings2 className="h-4 w-4" />
+              <GearSix size={14} weight="duotone" />
               渠道
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!border-[var(--color-border-default)] !bg-[var(--color-bg-muted)] !text-[var(--color-text-primary)] hover:!border-[var(--color-border-strong)] hover:!bg-[var(--color-border-default)]"
+            </button>
+            <button
+              type="button"
+              className="bp-btn sm"
               onClick={() => setScheduledBackupModalOpen(true)}
               disabled={remoteBackupBusy || actionLoading !== 'none'}
               title="设置 OpenList 定时备份"
             >
-              <Clock3 className="h-4 w-4" />
+              <Clock size={14} weight="duotone" />
               定时
-            </Button>
+            </button>
           </div>
         )}
       />

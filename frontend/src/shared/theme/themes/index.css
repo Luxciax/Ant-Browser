@@ -1,7 +1,3 @@
-/* 主题样式汇总 */
+/* 主题样式汇总（方案 B+ 8 套暖冷配色单源） */
 @import './base.css';
-@import './dark.css';
-@import './light.css';
-@import './cream.css';
-@import './mint.css';
-@import './ocean.css';
+@import './palettes.css';

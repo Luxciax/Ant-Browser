@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Database, Eye, EyeOff, Plug, Save, XCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle, Database, Eye, EyeSlash, FloppyDisk, Plug, XCircle } from '../../../../ui-v2/fish/AppIcons'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { Button, Card, FormItem, Input, Switch, toast } from '../../../../shared/components'
+import { FormItem, Input, Switch, toast } from '../../../../shared/components'
 import { NotificationMessage } from '../../../../shared/notifications/NotificationMessage'
 import {
   defaultS3Settings,
@@ -259,127 +259,143 @@ export function S3ConfigPage() {
           aria-label={visibleCredentials[field] ? '隐藏' + label : '显示' + label}
           title={visibleCredentials[field] ? '隐藏' + label : '显示' + label}
         >
-          {visibleCredentials[field] ? <EyeOff className='h-4 w-4' /> : <Eye className='h-4 w-4' />}
+          {visibleCredentials[field] ? <EyeSlash size={16} weight="duotone" /> : <Eye size={16} weight="duotone" />}
         </button>
       </div>
     </FormItem>
   )
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 animate-fade-in">
-      <Card padding="none" className="shadow-[var(--shadow-sm)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
-            <Database className="h-4 w-4" />
-            S3 配置
+    <div className="bp-content" style={{ maxWidth: 960 }}>
+      <section className="bp-hero">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="bp-emblem t2" style={{ width: 44, height: 44, borderRadius: 12 }}>
+            <Database size={22} weight="duotone" />
           </div>
-          <Button variant="ghost" onClick={() => navigate('/system/backup')} disabled={submitting}>
-            <ArrowLeft className="h-4 w-4" />
-            返回备份
-          </Button>
+          <div>
+            <h1>S3 对象存储配置</h1>
+            <p>配置 AWS S3、Cloudflare R2、MinIO 等兼容对象存储作为远程加密备份渠道。</p>
+          </div>
         </div>
-      </Card>
+        <button type="button" className="bp-btn" onClick={() => navigate('/system/backup')} disabled={submitting}>
+          <ArrowLeft size={15} weight="regular" />返回备份中心
+        </button>
+      </section>
 
       {loading ? (
-        <Card>
-          <div className="flex h-40 items-center justify-center text-sm text-[var(--color-text-muted)]">读取 S3 配置中...</div>
-        </Card>
+        <div className="bp-empty">
+          <strong>正在读取 S3 配置</strong>
+          <span>加载已保存的端点与访问凭据状态…</span>
+        </div>
       ) : (
         <form
-          className="space-y-4"
+          style={{ display: 'grid', gap: 14 }}
           onSubmit={event => {
             event.preventDefault()
             void handleSave()
           }}
         >
-          <Card title="连接">
-            <div className="grid gap-3 md:grid-cols-2">
-              <FormItem label="Endpoint" hint="留空使用 AWS S3 默认地址" className="md:col-span-2" error={fieldErrors.endpoint}>
-                <Input
-                  value={draft.endpoint}
-                  onChange={event => updateDraft('endpoint', event.target.value)}
-                  placeholder="https://s3.example.com"
-                  type="url"
-                  inputMode="url"
-                  autoComplete="url"
-                  error={Boolean(fieldErrors.endpoint)}
-                  autoFocus
-                  disabled={submitting}
-                />
-              </FormItem>
-              <FormItem label="Region" required error={fieldErrors.region}>
-                <Input
-                  value={draft.region}
-                  onChange={event => updateDraft('region', event.target.value)}
-                  placeholder="us-east-1"
-                  autoComplete="off"
-                  error={Boolean(fieldErrors.region)}
-                  disabled={submitting}
-                />
-              </FormItem>
-              <FormItem label="Bucket" required error={fieldErrors.bucket}>
-                <Input
-                  value={draft.bucket}
-                  onChange={event => updateDraft('bucket', event.target.value)}
-                  placeholder="ant-chrome-backups"
-                  autoComplete="off"
-                  error={Boolean(fieldErrors.bucket)}
-                  disabled={submitting}
-                />
-              </FormItem>
-              <FormItem label="对象前缀" hint="留空表示直接使用 Bucket 根路径" error={fieldErrors.prefix} className="md:col-span-2">
-                <Input
-                  value={draft.prefix}
-                  onChange={event => updateDraft('prefix', event.target.value)}
-                  placeholder="ant-chrome/backups"
-                  autoComplete="off"
-                  error={Boolean(fieldErrors.prefix)}
-                  disabled={submitting}
-                />
-              </FormItem>
-              <FormItem label="强制 Path Style" hint="MinIO 等兼容服务通常需要开启" className="md:col-span-2">
-                <div className="flex items-center gap-3">
-                  <Switch checked={draft.forcePathStyle} onChange={value => updateDraft('forcePathStyle', value)} disabled={submitting} aria-label="强制 Path Style" />
-                  <span className="text-sm text-[var(--color-text-secondary)]">{draft.forcePathStyle ? '已开启' : '未开启'}</span>
-                </div>
-              </FormItem>
-            </div>
-          </Card>
-
-          <Card title="访问凭据">
-            <div className="grid gap-3 md:grid-cols-2">
-              {credentialInput('accessKeyID', 'Access Key ID', 'username', !settings.accessKeyIDConfigured, settings.accessKeyIDConfigured ? '留空沿用已保存凭据' : undefined)}
-              {credentialInput('secretAccessKey', 'Secret Access Key', 'new-password', !settings.secretAccessKeyConfigured, settings.secretAccessKeyConfigured ? '留空沿用已保存凭据' : undefined)}
-              <div className="md:col-span-2">
-                {credentialInput('sessionToken', 'Session Token', 'new-password', false, settings.sessionTokenConfigured ? '留空清除临时会话 Token' : '可选，临时凭据需要填写')}
+          <section className="bp-surface">
+            <div className="bp-surface-head">
+              <div className="bp-surface-head-title">
+                <strong>连接参数</strong>
+                <span>配置存储桶 Endpoint、Region、Bucket 与对象前缀。</span>
               </div>
             </div>
-          </Card>
+            <div className="bp-surface-body">
+              <div className="grid gap-3 md:grid-cols-2">
+                <FormItem label="Endpoint" hint="留空使用 AWS S3 默认地址" className="md:col-span-2" error={fieldErrors.endpoint}>
+                  <Input
+                    value={draft.endpoint}
+                    onChange={event => updateDraft('endpoint', event.target.value)}
+                    placeholder="https://s3.example.com"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    error={Boolean(fieldErrors.endpoint)}
+                    autoFocus
+                    disabled={submitting}
+                  />
+                </FormItem>
+                <FormItem label="Region" required error={fieldErrors.region}>
+                  <Input
+                    value={draft.region}
+                    onChange={event => updateDraft('region', event.target.value)}
+                    placeholder="us-east-1"
+                    autoComplete="off"
+                    error={Boolean(fieldErrors.region)}
+                    disabled={submitting}
+                  />
+                </FormItem>
+                <FormItem label="Bucket" required error={fieldErrors.bucket}>
+                  <Input
+                    value={draft.bucket}
+                    onChange={event => updateDraft('bucket', event.target.value)}
+                    placeholder="ant-chrome-backups"
+                    autoComplete="off"
+                    error={Boolean(fieldErrors.bucket)}
+                    disabled={submitting}
+                  />
+                </FormItem>
+                <FormItem label="对象前缀" hint="留空表示直接使用 Bucket 根路径" error={fieldErrors.prefix} className="md:col-span-2">
+                  <Input
+                    value={draft.prefix}
+                    onChange={event => updateDraft('prefix', event.target.value)}
+                    placeholder="ant-chrome/backups"
+                    autoComplete="off"
+                    error={Boolean(fieldErrors.prefix)}
+                    disabled={submitting}
+                  />
+                </FormItem>
+                <FormItem label="强制 Path Style" hint="MinIO 等兼容服务通常需要开启" className="md:col-span-2">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Switch checked={draft.forcePathStyle} onChange={value => updateDraft('forcePathStyle', value)} disabled={submitting} aria-label="强制 Path Style" />
+                    <span className={`bp-pill${draft.forcePathStyle ? ' sage' : ''}`}>{draft.forcePathStyle ? '已开启' : '未开启'}</span>
+                  </div>
+                </FormItem>
+              </div>
+            </div>
+          </section>
+
+          <section className="bp-surface">
+            <div className="bp-surface-head">
+              <div className="bp-surface-head-title">
+                <strong>访问凭据</strong>
+                <span>密钥仅保存在本机安全凭据存储中，留空将沿用已保存值。</span>
+              </div>
+            </div>
+            <div className="bp-surface-body">
+              <div className="grid gap-3 md:grid-cols-2">
+                {credentialInput('accessKeyID', 'Access Key ID', 'username', !settings.accessKeyIDConfigured, settings.accessKeyIDConfigured ? '留空沿用已保存凭据' : undefined)}
+                {credentialInput('secretAccessKey', 'Secret Access Key', 'new-password', !settings.secretAccessKeyConfigured, settings.secretAccessKeyConfigured ? '留空沿用已保存凭据' : undefined)}
+                <div className="md:col-span-2">
+                  {credentialInput('sessionToken', 'Session Token', 'new-password', false, settings.sessionTokenConfigured ? '留空清除临时会话 Token' : '可选，临时凭据需要填写')}
+                </div>
+              </div>
+            </div>
+          </section>
 
           {testResult && (
-            <div
-              role={testResult.status === 'error' ? 'alert' : 'status'}
-              className={testResult.status === 'error'
-                ? 'flex items-start gap-2 text-sm text-[var(--color-error)]'
-                : 'flex items-start gap-2 text-sm text-[var(--color-success)]'}
-            >
-              {testResult.status === 'error'
-                ? <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-              <NotificationMessage message={testResult.message} context='backup' className="min-w-0 flex-1" compact />
+            <div role={testResult.status === 'error' ? 'alert' : 'status'} className={`bp-banner ${testResult.status === 'error' ? 'danger' : 'sage'}`}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                {testResult.status === 'error'
+                  ? <XCircle size={17} weight="duotone" style={{ flexShrink: 0, marginTop: 1 }} />
+                  : <CheckCircle size={17} weight="duotone" style={{ flexShrink: 0, marginTop: 1 }} />}
+                <NotificationMessage message={testResult.message} context='backup' className="min-w-0 flex-1" compact />
+              </div>
             </div>
           )}
-          {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+          {error && <div role="alert" className="bp-banner danger">{error}</div>}
 
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => { void handleTest() }} loading={busy === 'test'} disabled={submitting}>
-              <Plug className="h-4 w-4" />
-              测试连接
-            </Button>
-            <Button type="submit" loading={busy === 'save'} disabled={submitting}>
-              <Save className="h-4 w-4" />
-              保存配置
-            </Button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="bp-btn" onClick={() => { void handleTest() }} disabled={submitting}>
+              <Plug size={15} weight="duotone" />
+              {busy === 'test' ? '测试中…' : '测试连接'}
+            </button>
+            <button type="submit" className="bp-btn primary" disabled={submitting}>
+              <FloppyDisk size={15} weight="duotone" />
+              {busy === 'save' ? '保存中…' : '保存配置'}
+            </button>
           </div>
         </form>
       )}

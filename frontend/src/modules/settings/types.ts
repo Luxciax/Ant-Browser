@@ -1,3 +1,5 @@
+import type { ThemeType } from '../../shared/theme'
+
 // Settings 模块类型定义
 
 export interface AppSettings {
@@ -7,7 +9,7 @@ export interface AppSettings {
   appDescription: string
 
   // 外观设置
-  theme: 'light' | 'dark' | 'system'
+  theme: ThemeType | 'light' | 'dark' | 'system'
   primaryColor: string
   language: string
 
@@ -30,8 +32,8 @@ export interface AppSettings {
 export const defaultSettings: AppSettings = {
   appName: 'Ant Browser',
   appDescription: '基于 Wails + React 的桌面应用',
-  theme: 'light',
-  primaryColor: '#3B82F6',
+  theme: 'apricot',
+  primaryColor: '#dd7938',
   language: 'zh-CN',
   enableNotifications: true,
   enableAutoSave: true,

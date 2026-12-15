@@ -1,7 +1,7 @@
 import { storedProfileIssue, getFingerprintAdapter, resolveFingerprintBackend, storeFingerprintConfig } from '../../modules/browser/utils/fingerprintAdapters'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronUp, FolderOpen, Gauge, HelpCircle, Layers3, MapPin, Save, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, CaretDown, CaretUp, FloppyDisk, FolderOpen, Gauge, MapPin, Question, ShieldCheck, Stack } from './AppIcons'
 import { toast } from '../../shared/components'
 import type { BrowserCore, BrowserFingerprintCapabilityReport, BrowserFingerprintCheckResult, BrowserGroup, BrowserProfileInput, BrowserProxy, ProxyLocationResolveResult } from '../../modules/browser/types'
 import {
@@ -195,11 +195,19 @@ export function FishBrowserEditPage() {
   if (loading) return <div className="fish-content"><div className="fish-empty"><strong>正在读取环境配置</strong><span>载入内核、代理、标签与指纹默认值。</span></div></div>
 
   return (
-    <div className="fish-content fish-edit-content">
-      <div className="fish-edit-hero">
-        <div><h1>{isCreate ? '创建新的浏览器环境' : '调整环境配置，不改变它的业务身份。'}</h1><p>基础信息、代理、指纹和启动行为集中在一个清晰的配置流里。</p></div>
-        <div className="fish-edit-actions"><button className="fish-btn" type="button" onClick={handleBack}><ArrowLeft size={16} strokeWidth={1.8} />返回</button><button className="fish-btn primary" type="button" disabled={saving} onClick={() => void handleSave()}><Save size={16} strokeWidth={1.8} />{saving ? '保存中' : '保存配置'}</button></div>
-      </div>
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div>
+          <h1>{isCreate ? '新建浏览器环境' : '编辑环境配置'}</h1>
+          <p>基础身份、代理出口、设备指纹档案与启动参数集中在一个清晰的流式配置页中。</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="bp-btn" type="button" onClick={handleBack}><ArrowLeft size={14} weight="regular" />返回</button>
+          <button className="bp-btn primary" type="button" disabled={saving} onClick={() => void handleSave()}>
+            <FloppyDisk size={14} weight="duotone" />{saving ? '保存中…' : '保存配置'}
+          </button>
+        </div>
+      </section>
 
       <div className="fish-editor-grid">
         <div className="fish-editor-main">
@@ -208,7 +216,7 @@ export function FishBrowserEditPage() {
             <div className="fish-panel-body fish-form-grid two">
               <FishField label="配置名称" required><input className="fish-input" value={formData.profileName} onChange={(event) => change('profileName', event.target.value)} placeholder="例如：工作主账号" /></FishField>
               <FishField label="分组"><select className="fish-select" value={formData.groupId || ''} onChange={(event) => change('groupId', event.target.value)}><option value="">未分组</option>{flatGroups.map((group) => <option key={group.groupId} value={group.groupId}>{`${'　'.repeat(group.level)}${group.groupName}`}</option>)}</select></FishField>
-              <FishField label="用户数据目录" hint="留空时由应用自动生成。"><div className="fish-inline-control"><input className="fish-input" value={formData.userDataDir} onChange={(event) => change('userDataDir', event.target.value)} placeholder="留空自动生成" /><button className="fish-icon-btn" type="button" title="打开目录" onClick={() => void handleOpenDataDir()}><FolderOpen size={16} strokeWidth={1.8} /></button></div></FishField>
+              <FishField label="用户数据目录" hint="留空时由应用自动生成。"><div className="fish-inline-control"><input className="fish-input" value={formData.userDataDir} onChange={(event) => change('userDataDir', event.target.value)} placeholder="留空自动生成" /><button className="fish-icon-btn" type="button" title="打开目录" onClick={() => void handleOpenDataDir()}><FolderOpen size={15} weight="regular" /></button></div></FishField>
               <FishField label="内核"><select className="fish-select" value={formData.coreId} onChange={(event) => change('coreId', event.target.value)}><option value="">{defaultCore ? `使用默认 (${defaultCore.coreName})` : '使用默认内核'}</option>{cores.map((core) => <option value={core.coreId} key={core.coreId}>{core.coreName}</option>)}</select></FishField>
               <FishField label="历史标签"><select className="fish-select" value={formData.restoreLastSession || ''} onChange={(event) => change('restoreLastSession', event.target.value)}><option value="">跟随内核默认</option><option value="enabled">开启：恢复历史标签</option><option value="disabled">关闭：不恢复历史标签</option></select></FishField>
               <FishField label="最大内存 MB" hint="0 表示不限制。"><input className="fish-input" type="number" min="0" step="128" value={formData.memoryLimitMb || 0} onChange={(event) => change('memoryLimitMb', Math.max(0, Math.floor(Number(event.target.value) || 0)))} /></FishField>
@@ -219,18 +227,18 @@ export function FishBrowserEditPage() {
           <section className="fish-panel">
             <div className="fish-panel-head"><div><strong>代理与定位</strong><span>选择代理来源，并可按出口 IP 同步语言与时区。</span></div><div className="fish-segment"><button type="button" className={proxyMode === 'pool' ? 'active' : ''} onClick={() => handleProxyModeChange('pool')}>代理池</button><button type="button" className={proxyMode === 'local' ? 'active' : ''} onClick={() => handleProxyModeChange('local')}>本地代理</button></div></div>
             <div className="fish-panel-body">
-              {proxyMode === 'pool' ? <div className="fish-proxy-config"><FishField label="代理节点"><div className="fish-inline-control"><select className="fish-select" value={formData.proxyId} onChange={(event) => { change('proxyId', event.target.value); setLocationResult(null) }}>{proxies.length ? proxies.map((proxy) => <option key={proxy.proxyId} value={proxy.proxyId}>{proxy.proxyName || proxy.proxyId}</option>) : <option value="">暂无代理</option>}</select><button className="fish-icon-btn" type="button" title="按分组选择" onClick={() => setProxyPickerOpen(true)}><Layers3 size={16} strokeWidth={1.8} /></button></div></FishField><button className="fish-btn" type="button" disabled={!formData.proxyId || formData.proxyId === DIRECT_PROXY_ID || locationResolving} onClick={() => void handleApplyProxyLocation()}><MapPin size={16} strokeWidth={1.8} />{locationResolving ? '定位中' : '按代理匹配定位'}</button></div> : <FishField label="本地代理地址" hint="支持 http://、https://、socks5://；只对当前实例保存生效。"><input className="fish-input" value={formData.proxyConfig} onChange={(event) => change('proxyConfig', event.target.value)} placeholder="http://127.0.0.1:7890" /></FishField>}
-              {locationResult ? <div className={`fish-location-result${locationResult.ok ? '' : ' error'}`}><MapPin size={16} strokeWidth={1.8} /><span>{locationResult.ok ? `出口 ${locationResult.ip || '—'} · ${[locationResult.country, locationResult.region, locationResult.city].filter(Boolean).join(' / ') || '—'} · ${locationResult.lang} · ${locationResult.timezone}` : locationResult.error || '未匹配到定位'}</span></div> : null}
+              {proxyMode === 'pool' ? <div className="fish-proxy-config"><FishField label="代理节点"><div className="fish-inline-control"><select className="fish-select" value={formData.proxyId} onChange={(event) => { change('proxyId', event.target.value); setLocationResult(null) }}>{proxies.length ? proxies.map((proxy) => <option key={proxy.proxyId} value={proxy.proxyId}>{proxy.proxyName || proxy.proxyId}</option>) : <option value="">暂无代理</option>}</select><button className="fish-icon-btn" type="button" title="按分组选择" onClick={() => setProxyPickerOpen(true)}><Stack size={15} weight="regular" /></button></div></FishField><button className="fish-btn" type="button" disabled={!formData.proxyId || formData.proxyId === DIRECT_PROXY_ID || locationResolving} onClick={() => void handleApplyProxyLocation()}><MapPin size={15} weight="duotone" />{locationResolving ? '定位中' : '按代理匹配定位'}</button></div> : <FishField label="本地代理地址" hint="支持 http://、https://、socks5://；只对当前实例保存生效。"><input className="fish-input" value={formData.proxyConfig} onChange={(event) => change('proxyConfig', event.target.value)} placeholder="http://127.0.0.1:7890" /></FishField>}
+              {locationResult ? <div className={`fish-location-result${locationResult.ok ? '' : ' error'}`}><MapPin size={15} weight="duotone" /><span>{locationResult.ok ? `出口 ${locationResult.ip || '—'} · ${[locationResult.country, locationResult.region, locationResult.city].filter(Boolean).join(' / ') || '—'} · ${locationResult.lang} · ${locationResult.timezone}` : locationResult.error || '未匹配到定位'}</span></div> : null}
             </div>
           </section>
 
           <section className="fish-panel">
-            <div className="fish-panel-head"><div><strong>指纹配置</strong><span>保持身份、定位、设备与防泄漏策略一致。</span></div><div className="fish-panel-actions"><button className="fish-icon-btn" type="button" title="版本适配矩阵" onClick={() => setMatrixOpen(true)}><HelpCircle size={16} strokeWidth={1.8} /></button><button className="fish-btn" type="button" disabled={isCreate || fingerprintPageOpening} onClick={() => void handleOpenFingerprintPage()}>{fingerprintPageOpening ? '打开中' : '浏览器内检测'}</button><button className="fish-btn" type="button" disabled={isCreate || fingerprintChecking} onClick={() => void handleFingerprintCheck()}><ShieldCheck size={16} strokeWidth={1.8} />{fingerprintChecking ? '自测中' : '自测当前实例'}</button></div></div>
+            <div className="fish-panel-head"><div><strong>指纹配置</strong><span>保持身份、定位、设备与防泄漏策略一致。</span></div><div className="fish-panel-actions"><button className="fish-icon-btn" type="button" title="版本适配矩阵" onClick={() => setMatrixOpen(true)}><Question size={15} weight="regular" /></button><button className="fish-btn" type="button" disabled={isCreate || fingerprintPageOpening} onClick={() => void handleOpenFingerprintPage()}>{fingerprintPageOpening ? '打开中' : '浏览器内检测'}</button><button className="fish-btn" type="button" disabled={isCreate || fingerprintChecking} onClick={() => void handleFingerprintCheck()}><ShieldCheck size={15} weight="duotone" />{fingerprintChecking ? '自测中' : '自测当前实例'}</button></div></div>
             <div className="fish-panel-body"><FishFingerprintEditor profileId={isCreate ? undefined : id} backend={resolveFingerprintBackend(cores, formData.coreId)} value={formData.fingerprintArgs} onChange={(args) => change('fingerprintArgs', args)} onSwitchToClearcote={() => { const cc = cores.find((c) => c.fingerprintBackend === 'clearcote'); if (cc) { change('coreId', cc.coreId); toast.success(`已切换至 Clearcote 内核：${cc.coreName}`) } else { toast.error('未找到 Clearcote 内核，请先在内核管理中下载或导入 Clearcote') } }} /></div>
           </section>
 
           <section className="fish-collapsible fish-launch-collapsible">
-            <div className="fish-collapsible-trigger"><button className="fish-collapsible-main" type="button" onClick={() => setLaunchArgsOpen((current) => !current)}><span>高级启动参数</span>{launchArgsOpen ? <ChevronUp size={16} strokeWidth={1.8} /> : <ChevronDown size={16} strokeWidth={1.8} />}</button><button className="fish-help-inline" type="button" aria-label="查看启动参数说明" onClick={() => setLaunchHelpOpen(true)}><HelpCircle size={16} strokeWidth={1.8} /></button></div>
+            <div className="fish-collapsible-trigger"><button className="fish-collapsible-main" type="button" onClick={() => setLaunchArgsOpen((current) => !current)}><span>高级启动参数</span>{launchArgsOpen ? <CaretUp size={15} weight="bold" /> : <CaretDown size={15} weight="bold" />}</button><button className="fish-help-inline" type="button" aria-label="查看启动参数说明" onClick={() => setLaunchHelpOpen(true)}><Question size={15} weight="regular" /></button></div>
             {launchArgsOpen ? <div className="fish-collapsible-body"><textarea className="fish-textarea" rows={7} value={launchArgsText} onChange={(event) => { setLaunchArgsText(event.target.value); setIsDirty(true) }} placeholder="--disable-sync" />{!isCreate && formData.lastLaunchArgs?.length ? <div className="fish-readonly-block"><strong>上次实际启动参数</strong><textarea className="fish-textarea" rows={6} readOnly value={formData.lastLaunchArgs.join('\n')} /></div> : null}</div> : null}
           </section>
         </div>
@@ -241,7 +249,7 @@ export function FishBrowserEditPage() {
       </div>
 
       <FishModal open={proxyPickerOpen} title="选择代理节点" onClose={() => setProxyPickerOpen(false)} wide>
-        <div className="fish-proxy-picker-tools"><label className="fish-search"><Gauge size={16} strokeWidth={1.8} /><input value={proxySearch} onChange={(event) => setProxySearch(event.target.value)} placeholder="搜索代理名称、地址或分组" /></label><select className="fish-select" value={proxyGroup} onChange={(event) => setProxyGroup(event.target.value)}><option value="">全部分组</option>{proxyGroups.map((group) => <option value={group} key={group}>{group}</option>)}</select></div>
+        <div className="fish-proxy-picker-tools"><label className="fish-search"><Gauge size={15} weight="regular" /><input value={proxySearch} onChange={(event) => setProxySearch(event.target.value)} placeholder="搜索代理名称、地址或分组" /></label><select className="fish-select" value={proxyGroup} onChange={(event) => setProxyGroup(event.target.value)}><option value="">全部分组</option>{proxyGroups.map((group) => <option value={group} key={group}>{group}</option>)}</select></div>
         <div className="fish-choice-list">{filteredProxies.map((proxy) => <button className={`fish-choice-row${formData.proxyId === proxy.proxyId ? ' active' : ''}`} type="button" key={proxy.proxyId} onClick={() => { change('proxyId', proxy.proxyId); setLocationResult(null); setProxyPickerOpen(false) }}><div><strong>{proxy.proxyName || proxy.proxyId}</strong><span>{proxy.groupName || '未分组'} · {proxy.proxyConfig || 'DIRECT'}</span></div><small>{proxy.lastTestOk ? `${proxy.lastLatencyMs || 0} ms` : '未测速'}</small></button>)}</div>
       </FishModal>
 

@@ -537,3 +537,23 @@ export function UpdateGroup(arg1:string,arg2:browser.GroupInput):Promise<browser
 export function ValidateProxyConfig(arg1:string,arg2:string):Promise<backend.ProxyValidationResult>;
 
 export function WaitInstanceDebugReady(arg1:string,arg2:number,arg3:time.Duration):Promise<browser.Profile>;
+
+export function BrowserFingerprintTemplatePickAndImportDir():Promise<any>;
+
+export function BrowserFingerprintTemplateImportDir(arg1:string):Promise<any>;
+
+export function BrowserFingerprintTemplateList(arg1:Record<string, any>):Promise<any>;
+
+export function BrowserFingerprintTemplateStats():Promise<any>;
+
+export function BrowserFingerprintTemplateDelete(arg1:string):Promise<void>;
+
+export function BrowserFingerprintTemplateClearAll():Promise<void>;
+
+export function BrowserProfileGetPersonaBinding(arg1:string):Promise<any>;
+
+export function BrowserProfileClearPersonaBinding(arg1:string):Promise<void>;
+
+export function BrowserProfileAssignRandomTemplate(arg1:Record<string, any>):Promise<any>;
+
+export function BrowserProfileApplyFingerprintTemplate(arg1:Record<string, any>):Promise<any>;

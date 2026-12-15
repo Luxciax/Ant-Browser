@@ -85,6 +85,10 @@ const FishControlCenterPage = lazyNamed(
   () => import("../ui-v2/fish/FishControlCenterPage"),
   "FishControlCenterPage",
 );
+const FishTemplatesPage = lazyNamed(
+  () => import("../ui-v2/fish/FishTemplatesPage"),
+  "FishTemplatesPage",
+);
 
 function LegacyBrowserProfileRedirect({ action }: { action: "detail" | "edit" | "copy" }) {
   const { id } = useParams();
@@ -136,6 +140,7 @@ export function AppRoutes() {
 
       <Route path="/browser/cores" element={<FishCoreManagementPage />} />
       <Route path="/browser/cores-legacy" element={<Navigate to="/browser/cores" replace />} />
+      <Route path="/browser/templates" element={<FishTemplatesPage />} />
 
       <Route path="/browser/extensions" element={<FishExtensionsPage />} />
       <Route path="/browser/extensions-legacy" element={<Navigate to="/browser/extensions" replace />} />

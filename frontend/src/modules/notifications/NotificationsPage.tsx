@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Bell, Check, Trash2 } from 'lucide-react'
-import clsx from 'clsx'
+import { ArrowRight, Bell, Check, Trash } from '../../ui-v2/fish/AppIcons'
 import { Link } from 'react-router-dom'
-import { Button } from '../../shared/components'
 import { notificationSourceLabels, notificationVisuals } from '../../shared/notifications/presentation'
 import { NotificationMessage } from '../../shared/notifications/NotificationMessage'
 import { useNotificationStore, type Notification } from '../../store/notificationStore'
@@ -25,170 +23,146 @@ function matchesFilter(notification: Notification, filter: NotificationFilter) {
 export function NotificationsPage() {
   const { notifications, markAsRead, markAllAsRead, clearNotifications } = useNotificationStore()
   const [filter, setFilter] = useState<NotificationFilter>('all')
+
   useEffect(() => {
     markAllAsRead()
   }, [markAllAsRead])
 
   const unreadCount = notifications.filter((notification) => !notification.read).length
-  const filterCounts = useMemo(() => ({
-    all: notifications.length,
-    unread: unreadCount,
-    error: notifications.filter((notification) => notification.type === 'error').length,
-    warning: notifications.filter((notification) => notification.type === 'warning').length,
-  }), [notifications, unreadCount])
+  const filterCounts = useMemo(
+    () => ({
+      all: notifications.length,
+      unread: unreadCount,
+      error: notifications.filter((notification) => notification.type === 'error').length,
+      warning: notifications.filter((notification) => notification.type === 'warning').length,
+    }),
+    [notifications, unreadCount],
+  )
   const filteredNotifications = useMemo(
     () => notifications.filter((notification) => matchesFilter(notification, filter)),
     [filter, notifications],
   )
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3 animate-fade-in">
-      <section className="overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-[var(--shadow-xs)]">
-        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-bg-muted)] text-[var(--color-text-secondary)]">
-              <Bell className="h-4 w-4" />
-            </div>
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-lg font-semibold text-[var(--color-text-primary)]">通知中心</h1>
-              {unreadCount > 0 && (
-                <span className="shrink-0 rounded-full bg-[var(--color-error)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--color-error)]">
-                  {unreadCount} 条未读
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:justify-end">
-            {unreadCount > 0 && (
-              <Button type="button" variant="secondary" size="sm" onClick={markAllAsRead} className="h-8 cursor-pointer px-2.5">
-                <Check className="h-3.5 w-3.5" />
-                全部标为已读
-              </Button>
-            )}
-            {notifications.length > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={clearNotifications}
-                className="h-8 cursor-pointer px-2.5 text-[var(--color-error)] hover:border-[var(--color-error)]/40 hover:text-[var(--color-error)]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                清空通知
-              </Button>
-            )}
-          </div>
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div>
+          <h1>
+            通知中心
+            <em>{notifications.length}</em>
+          </h1>
+          <p>集中查看运行时异常、代理桥接告警、备份回执与前端事件记录。</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1 border-t border-[var(--color-border-muted)] px-3 py-2" role="tablist" aria-label="通知筛选">
-          {filters.map((item) => {
-            const isActive = filter === item.value
-
-            return (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-controls="notifications-list"
-                onClick={() => setFilter(item.value)}
-                className={clsx(
-                  'inline-flex h-8 cursor-pointer items-center rounded-lg px-3 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1',
-                  isActive
-                    ? 'bg-[var(--color-accent)] text-[var(--color-text-inverse)]'
-                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text-primary)]',
-                )}
-              >
-                {item.label}
-                <span className={clsx('ml-1.5 text-[10px]', isActive ? 'opacity-70' : 'text-[var(--color-text-muted)]')}>
-                  {filterCounts[item.value]}
-                </span>
-              </button>
-            )
-          })}
+        <div className="bp-kpi-strip">
+          <div className="bp-kpi-pill"><span>全部</span><strong>{filterCounts.all}</strong></div>
+          <div className={`bp-kpi-pill${filterCounts.error ? ' danger' : ''}`}><span>错误</span><strong>{filterCounts.error}</strong></div>
+          <div className="bp-kpi-pill"><span>警告</span><strong>{filterCounts.warning}</strong></div>
+          {unreadCount > 0 ? (
+            <button type="button" className="bp-btn" onClick={markAllAsRead}>
+              <Check size={14} weight="bold" />全部已读
+            </button>
+          ) : null}
+          {notifications.length > 0 ? (
+            <button type="button" className="bp-btn danger" onClick={clearNotifications}>
+              <Trash size={15} weight="duotone" />清空通知
+            </button>
+          ) : null}
         </div>
       </section>
 
-      <section
-        id="notifications-list"
-        aria-live="polite"
-        className="rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-muted)] p-2 shadow-[var(--shadow-xs)]"
-      >
+      <div className="bp-tabs" role="tablist" aria-label="通知筛选">
+        {filters.map((item) => {
+          const isActive = filter === item.value
+          return (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-controls="notifications-list"
+              className={isActive ? 'active' : ''}
+              onClick={() => setFilter(item.value)}
+            >
+              {item.label}
+              <span className="mono" style={{ marginLeft: 6, fontSize: 11, opacity: 0.78 }}>
+                {filterCounts[item.value]}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <section id="notifications-list" aria-live="polite">
         {filteredNotifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-6 py-12 text-center text-[var(--color-text-muted)] shadow-[var(--shadow-xs)]">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-bg-muted)]">
-              <Bell className="h-5 w-5 opacity-60" />
-            </div>
-            <p className="text-sm">{notifications.length === 0 ? '暂无通知' : '当前筛选没有通知'}</p>
+          <div className="bp-empty">
+            <Bell size={24} weight="duotone" style={{ color: 'var(--muted)', marginBottom: 4 }} />
+            <strong>{notifications.length === 0 ? '暂无系统通知' : '当前筛选下没有通知'}</strong>
+            <span>新的实例异常、代理中断或备份结果会实时汇总到这里。</span>
           </div>
         ) : (
-          <div className="space-y-1.5">
-            {filteredNotifications.map((notification) => {
-              const visual = notificationVisuals[notification.type]
-              const Icon = visual.icon
-              const sourceLabel = notification.source
-                ? notificationSourceLabels[notification.source]
-                : '系统'
+          <div className="bp-surface">
+            <div className="bp-surface-body no-pad">
+              {filteredNotifications.map((notification) => {
+                const visual = notificationVisuals[notification.type]
+                const Icon = visual.icon
+                const sourceLabel = notification.source ? notificationSourceLabels[notification.source] : '系统'
+                const pillTone =
+                  notification.type === 'error'
+                    ? 'danger'
+                    : notification.type === 'warning'
+                      ? 'warn'
+                      : notification.type === 'success'
+                        ? 'sage'
+                        : ''
 
-              return (
-                <article
-                  key={notification.id}
-                  className={clsx(
-                    'relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3 overflow-hidden rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-3 shadow-[var(--shadow-xs)] transition-colors duration-200 hover:bg-[var(--color-bg-elevated)] sm:grid-cols-[2.25rem_minmax(0,1fr)_auto]',
-                  )}
-                >
-                  <span aria-hidden="true" className={clsx('absolute inset-y-0 left-0 w-0.5', visual.rail, notification.read && 'opacity-30')} />
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${visual.iconBackground}`}>
-                    <Icon className={`h-5 w-5 ${visual.iconClass}`} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {!notification.read && <span aria-label="未读" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-error)]" />}
-                      <h2 className={clsx(
-                        'break-words text-sm leading-5',
-                        notification.read ? 'font-medium text-[var(--color-text-secondary)]' : 'font-semibold text-[var(--color-text-primary)]',
-                      )}>
-                        {notification.title}
-                      </h2>
+                return (
+                  <article className="bp-list-row" key={notification.id} style={{ alignItems: 'flex-start', padding: '14px 18px' }}>
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${visual.iconBackground}`}>
+                      <Icon className={`h-4 w-4 ${visual.iconClass}`} />
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {!notification.read ? (
+                          <span aria-label="未读" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--red)', flexShrink: 0 }} />
+                        ) : null}
+                        <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>{notification.title}</strong>
+                        <span className={`bp-pill${pillTone ? ` ${pillTone}` : ''}`}>{sourceLabel}</span>
+                        <time className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }} dateTime={notification.createdAt}>
+                          {notification.time}
+                        </time>
+                      </div>
+                      <NotificationMessage
+                        message={notification.message}
+                        context={notification.message.includes('备份') || notification.message.includes('OpenList') || notification.message.includes('S3') ? 'backup' : 'generic'}
+                        className="max-w-4xl text-[var(--text-2)]"
+                      />
+                      {notification.action?.type === 'navigate' ? (
+                        <div style={{ marginTop: 4 }}>
+                          <Link
+                            to={notification.action.path}
+                            onClick={() => markAsRead(notification.id)}
+                            className="bp-btn sm"
+                          >
+                            {notification.action.label}
+                            <ArrowRight size={13} />
+                          </Link>
+                        </div>
+                      ) : null}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] leading-4 text-[var(--color-text-muted)]">
-                      <span>{sourceLabel}</span>
-                      <span aria-hidden="true" className="text-[var(--color-border-strong)]">·</span>
-                      <time dateTime={notification.createdAt}>{notification.time}</time>
-                    </div>
-                    <NotificationMessage
-                      message={notification.message}
-                      context={notification.message.includes('备份') || notification.message.includes('OpenList') || notification.message.includes('S3') ? 'backup' : 'generic'}
-                      className='mt-2 max-w-4xl text-[var(--color-text-secondary)]'
-                    />
-                    {notification.action?.type === 'navigate' && (
-                      <Link
-                        to={notification.action.path}
-                        onClick={() => markAsRead(notification.id)}
-                        className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-1"
-                      >
-                        {notification.action.label}
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    )}
-                  </div>
-                  {!notification.read && (
-                    <div className="col-start-2 sm:col-auto sm:pt-0.5">
-                      <Button
+                    {!notification.read ? (
+                      <button
                         type="button"
-                        variant="secondary"
-                        size="sm"
+                        className="bp-btn sm"
                         onClick={() => markAsRead(notification.id)}
                         aria-label={`标记为已读：${notification.title}`}
-                        className="h-8 cursor-pointer whitespace-nowrap px-2.5"
                       >
-                        <Check className="h-3.5 w-3.5" />
-                        标记已读
-                      </Button>
-                    </div>
-                  )}
-                </article>
-              )
-            })}
+                        <Check size={13} />标记已读
+                      </button>
+                    ) : null}
+                  </article>
+                )
+              })}
+            </div>
           </div>
         )}
       </section>

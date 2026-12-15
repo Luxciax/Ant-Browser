@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Pause, Play, Plus, RefreshCw, Save, Trash2, Workflow } from 'lucide-react'
+import { ArrowDown, ArrowsClockwise, ArrowUp, Copy, FloppyDisk, FlowArrow, Pause, Play, Plus, Trash } from './AppIcons'
 import { toast } from '../../shared/components'
 import type { BrowserWorkflow, BrowserWorkflowRun, BrowserWorkflowStep } from '../../modules/browser/types'
 import {
@@ -60,14 +60,14 @@ function StepList({ steps, onChange, depth=0 }: { steps:BrowserWorkflowStep[]; o
   return <div className={`fish-workflow-steps depth-${Math.min(depth,2)}`}>
     {steps.map((step,index)=><div className="fish-workflow-step" key={step.id}>
       <div className="fish-workflow-step-head">
-        <span className="fish-row-mark"><Workflow size={15}/></span>
+        <span className="fish-row-mark"><FlowArrow size={16} weight="duotone" /></span>
         <input className="fish-input compact" value={step.id} onChange={e=>patch(index,{...step,id:e.target.value})}/>
         <select className="fish-select compact" value={step.type} onChange={e=>patch(index,{...createStep(e.target.value),id:step.id})}>
           <option value="action">动作</option><option value="set">设置变量</option><option value="if">条件</option><option value="loop">循环</option><option value="sleep">等待</option>
         </select>
-        <button className="fish-mini-icon" disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp size={14}/></button>
-        <button className="fish-mini-icon" disabled={index===steps.length-1} onClick={()=>move(index,1)}><ArrowDown size={14}/></button>
-        <button className="fish-mini-icon danger" onClick={()=>onChange(steps.filter((_,i)=>i!==index))}><Trash2 size={14}/></button>
+        <button className="fish-mini-icon" disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp size={14} weight="bold" /></button>
+        <button className="fish-mini-icon" disabled={index===steps.length-1} onClick={()=>move(index,1)}><ArrowDown size={14} weight="bold" /></button>
+        <button className="fish-mini-icon danger" onClick={()=>onChange(steps.filter((_,i)=>i!==index))}><Trash size={14} weight="duotone" /></button>
       </div>
       <div className="fish-workflow-step-body">
         {step.type==='action'?<>
@@ -120,34 +120,165 @@ export function FishWorkflowsPage(){
   const resume=async(r:BrowserWorkflowRun)=>{setBusy(true);try{await resumeBrowserWorkflow(r.id,r.resumeRequiresForce===true);toast.success('已提交恢复执行');await load()}catch(e){toast.error(e instanceof Error?e.message:'恢复失败')}finally{setBusy(false)}}
   const remove=async()=>{if(!draft?.id)return;setBusy(true);try{await deleteBrowserWorkflow(draft.id);setSelectedId('');setDraft(null);toast.success('工作流已删除');await load()}catch(e){toast.error(e instanceof Error?e.message:'删除失败')}finally{setBusy(false)}}
   const create=()=>{const w=newWorkflow();setDraft(w);setSelectedId('')}
-  return <div className="fish-content fish-module-content">
-    <section className="fish-module-hero"><div><span className="fish-eyebrow">RPA / Workflow</span><h1>可恢复工作流</h1><p>条件、循环、变量、断点、重试与调度统一复用现有 PageSession。</p></div><button className="fish-btn primary" onClick={create}><Plus size={16}/>新建工作流</button></section>
-    <section className="fish-module-strip"><div><span>工作流</span><strong>{items.length}</strong></div><div><span>已启用</span><strong>{items.filter(v=>v.enabled).length}</strong></div><div><span>最近运行</span><strong>{runs.length}</strong></div><div><span>需恢复</span><strong>{runs.filter(v=>['paused','interrupted','failed'].includes(v.status)).length}</strong></div></section>
-    <div className="fish-workflow-layout">
-      <aside className="fish-workflow-list">
-        <button className="fish-btn" onClick={()=>void load()}><RefreshCw size={15}/>刷新</button>
-        {items.map(item=><button key={item.id} className={`fish-workflow-list-item${selectedId===item.id?' active':''}`} onClick={()=>setSelectedId(item.id)}><span><strong>{item.name}</strong><small>{item.schedule?.enabled?'已启用调度':'手动运行'}</small></span><span className={`fish-status-pill${item.enabled?' good':''}`}>{item.enabled?'启用':'停用'}</span></button>)}
-        {!items.length?<div className="fish-empty compact"><strong>暂无工作流</strong><span>创建第一个可视化流程。</span></div>:null}
-      </aside>
-      <main className="fish-workflow-editor">
-        {!draft?<div className="fish-empty"><strong>选择或新建工作流</strong><span>在左侧选择定义后编辑。</span></div>:<>
-          <div className="fish-module-section-head"><div><strong>{draft.id?draft.name:'新工作流'}</strong><span>{draft.id||'保存后生成 ID'}</span></div><div className="fish-inline-actions">{draft.id?<button className="fish-btn" disabled={busy} onClick={()=>void run()}><Play size={15}/>运行</button>:null}<button className="fish-btn primary" disabled={busy} onClick={()=>void save()}><Save size={15}/>保存</button>{draft.id?<button className="fish-btn danger" disabled={busy} onClick={()=>void remove()}><Trash2 size={15}/>删除</button>:null}</div></div>
-          <div className="fish-form-grid two">
-            <label className="fish-field"><span>名称</span><input className="fish-input" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
-            <label className="fish-field"><span>Profile ID（可选）</span><input className="fish-input" value={String((draft.selector as any)?.profileId||'')} onChange={e=>setDraft({...draft,selector:{...draft.selector,profileId:e.target.value}})}/></label>
+  return (
+    <div className="bp-content">
+      <section className="bp-hero">
+        <div>
+          <h1>
+            可恢复工作流
+            <em>{items.length}</em>
+          </h1>
+          <p>可视化编排条件分支、循环、变量、断点、重试与定时调度，底层复用统一 PageSession。</p>
+        </div>
+        <div className="bp-kpi-strip">
+          <div className="bp-kpi-pill"><span>工作流</span><strong>{items.length}</strong></div>
+          <div className="bp-kpi-pill sage"><span>已启用</span><strong>{items.filter((v) => v.enabled).length}</strong></div>
+          <div className="bp-kpi-pill"><span>最近运行</span><strong>{runs.length}</strong></div>
+          <div className="bp-kpi-pill"><span>待恢复</span><strong>{runs.filter((v) => ['paused', 'interrupted', 'failed'].includes(v.status)).length}</strong></div>
+          <button className="bp-btn primary" type="button" onClick={create}>
+            <Plus size={14} weight="bold" />新建工作流
+          </button>
+        </div>
+      </section>
+
+      <div className="bp-split">
+        <aside className="bp-side-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 6px 6px' }}>
+            <span className="bp-side-label" style={{ padding: 0 }}>工作流定义</span>
+            <button className="bp-icon-btn sm" type="button" title="刷新" onClick={() => void load()}>
+              <ArrowsClockwise size={14} weight="regular" />
+            </button>
           </div>
-          <label className="fish-field"><span>说明</span><textarea className="fish-textarea" rows={2} value={draft.description||''} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
-          <div className="fish-form-grid three">
-            <label className="fish-setting-row compact"><div><strong>启用</strong><span>允许手动与计划执行</span></div><input type="checkbox" checked={draft.enabled} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/></label>
-            <label className="fish-setting-row compact"><div><strong>调度</strong><span>按间隔或每日时间</span></div><input type="checkbox" checked={!!draft.schedule?.enabled} onChange={e=>setDraft({...draft,schedule:{...draft.schedule,enabled:e.target.checked}})}/></label>
-            <label className="fish-setting-row compact"><div><strong>允许重叠</strong><span>默认避免同一流程并发</span></div><input type="checkbox" checked={!!draft.schedule?.allowOverlap} onChange={e=>setDraft({...draft,schedule:{...draft.schedule,allowOverlap:e.target.checked}})}/></label>
-          </div>
-          {draft.schedule?.enabled?<div className="fish-form-grid two"><label className="fish-field"><span>每 N 分钟</span><input className="fish-input" type="number" min={1} value={draft.schedule.everyMinutes||60} onChange={e=>setDraft({...draft,schedule:{...draft.schedule,everyMinutes:Number(e.target.value)||60,dailyTime:''}})}/></label><label className="fish-field"><span>或每日时间</span><input className="fish-input" type="time" value={draft.schedule.dailyTime||''} onChange={e=>setDraft({...draft,schedule:{...draft.schedule,dailyTime:e.target.value,everyMinutes:e.target.value?0:draft.schedule.everyMinutes}})}/></label></div>:null}
-          <div className="fish-workflow-section-title"><strong>流程步骤</strong><span>{draft.steps.length} 个顶层步骤</span></div>
-          <StepList steps={draft.steps} onChange={steps=>setDraft({...draft,steps})}/>
-          {relatedRuns.length?<section className="fish-workflow-history"><div className="fish-workflow-section-title"><strong>最近运行</strong><span>状态与恢复点</span></div>{relatedRuns.map(r=><div className="fish-flat-row" key={r.id}><span className="fish-row-mark">{r.status==='paused'?<Pause size={15}/>:<Play size={15}/>}</span><div className="fish-flat-row-main"><strong>{r.status}</strong><small>{r.id} · nextStep {r.nextStep}{r.error?` · ${r.error}`:''}</small></div>{['paused','interrupted','failed'].includes(r.status)?<button className="fish-btn" disabled={busy} onClick={()=>void resume(r)}>恢复{r.resumeRequiresForce?'（确认副作用）':''}</button>:null}<button className="fish-mini-icon" title="复制运行 ID" onClick={()=>void navigator.clipboard.writeText(r.id)}><Copy size={14}/></button></div>)}</section>:null}
-        </>}
-      </main>
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`bp-side-item${selectedId === item.id ? ' active' : ''}`}
+              onClick={() => setSelectedId(item.id)}
+            >
+              <FlowArrow size={16} weight={selectedId === item.id ? 'duotone' : 'regular'} />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 620, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{item.schedule?.enabled ? '已启用调度' : '手动运行'}</div>
+              </div>
+              <span className={`bp-pill${item.enabled ? ' sage' : ''}`}>{item.enabled ? '启用' : '停用'}</span>
+            </button>
+          ))}
+          {!items.length ? (
+            <div className="bp-empty" style={{ padding: '24px 14px' }}>
+              <strong>暂无工作流</strong>
+              <span>点击右上角创建第一个可视化流程。</span>
+            </div>
+          ) : null}
+        </aside>
+
+        <main style={{ minWidth: 0, display: 'grid', gap: 14 }}>
+          {!draft ? (
+            <div className="bp-empty">
+              <strong>选择或新建工作流</strong>
+              <span>在左侧列表中选择已有流程，或点击「新建工作流」开始编排步骤。</span>
+            </div>
+          ) : (
+            <>
+              <section className="bp-surface">
+                <div className="bp-surface-head">
+                  <div className="bp-surface-head-title">
+                    <strong>{draft.id ? draft.name : '新工作流'}</strong>
+                    <span className="mono">{draft.id || '保存后自动生成 ID'}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {draft.id ? (
+                      <button className="bp-btn sm" type="button" disabled={busy} onClick={() => void run()}>
+                        <Play size={14} weight="duotone" />运行
+                      </button>
+                    ) : null}
+                    <button className="bp-btn sm primary" type="button" disabled={busy} onClick={() => void save()}>
+                      <FloppyDisk size={14} weight="duotone" />保存
+                    </button>
+                    {draft.id ? (
+                      <button className="bp-btn sm danger" type="button" disabled={busy} onClick={() => void remove()}>
+                        <Trash size={14} weight="duotone" />删除
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="bp-surface-body">
+                  <div className="fish-form-grid two">
+                    <label className="fish-field">
+                      <span>名称</span>
+                      <input className="fish-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                    </label>
+                    <label className="fish-field">
+                      <span>Profile ID（可选）</span>
+                      <input className="fish-input mono" value={String((draft.selector as any)?.profileId || '')} onChange={(e) => setDraft({ ...draft, selector: { ...draft.selector, profileId: e.target.value } })} />
+                    </label>
+                  </div>
+                  <label className="fish-field">
+                    <span>说明</span>
+                    <textarea className="fish-textarea" rows={2} value={draft.description || ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+                  </label>
+                  <div className="fish-form-grid three">
+                    <label className="fish-setting-row compact"><div><strong>启用</strong><span>允许手动与计划执行</span></div><input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /></label>
+                    <label className="fish-setting-row compact"><div><strong>调度</strong><span>按间隔或每日时间</span></div><input type="checkbox" checked={!!draft.schedule?.enabled} onChange={(e) => setDraft({ ...draft, schedule: { ...draft.schedule, enabled: e.target.checked } })} /></label>
+                    <label className="fish-setting-row compact"><div><strong>允许重叠</strong><span>默认避免同一流程并发</span></div><input type="checkbox" checked={!!draft.schedule?.allowOverlap} onChange={(e) => setDraft({ ...draft, schedule: { ...draft.schedule, allowOverlap: e.target.checked } })} /></label>
+                  </div>
+                  {draft.schedule?.enabled ? (
+                    <div className="fish-form-grid two">
+                      <label className="fish-field"><span>每 N 分钟</span><input className="fish-input" type="number" min={1} value={draft.schedule.everyMinutes || 60} onChange={(e) => setDraft({ ...draft, schedule: { ...draft.schedule, everyMinutes: Number(e.target.value) || 60, dailyTime: '' } })} /></label>
+                      <label className="fish-field"><span>或每日时间</span><input className="fish-input" type="time" value={draft.schedule.dailyTime || ''} onChange={(e) => setDraft({ ...draft, schedule: { ...draft.schedule, dailyTime: e.target.value, everyMinutes: e.target.value ? 0 : draft.schedule.everyMinutes } })} /></label>
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+
+              <section className="bp-surface">
+                <div className="bp-surface-head">
+                  <div className="bp-surface-head-title">
+                    <strong>流程步骤编排</strong>
+                    <span>当前共 {draft.steps.length} 个顶层步骤</span>
+                  </div>
+                </div>
+                <div className="bp-surface-body">
+                  <StepList steps={draft.steps} onChange={(steps) => setDraft({ ...draft, steps })} />
+                </div>
+              </section>
+
+              {relatedRuns.length ? (
+                <section className="bp-surface">
+                  <div className="bp-surface-head">
+                    <div className="bp-surface-head-title">
+                      <strong>最近运行记录</strong>
+                      <span>查看执行状态、错误信息并支持断点恢复</span>
+                    </div>
+                  </div>
+                  <div className="bp-surface-body no-pad">
+                    {relatedRuns.map((r) => (
+                      <div className="bp-list-row" key={r.id}>
+                        <span className={`bp-pill${r.status === 'success' ? ' sage' : ['failed', 'interrupted'].includes(r.status) ? ' danger' : ' warn'}`}>
+                          {r.status === 'paused' ? <Pause size={12} /> : <Play size={12} />}
+                          {r.status}
+                        </span>
+                        <div className="bp-list-main">
+                          <strong className="mono">{r.id}</strong>
+                          <small>nextStep {r.nextStep}{r.error ? ` · ${r.error}` : ''}</small>
+                        </div>
+                        {['paused', 'interrupted', 'failed'].includes(r.status) ? (
+                          <button className="bp-btn sm" type="button" disabled={busy} onClick={() => void resume(r)}>
+                            恢复{r.resumeRequiresForce ? '（确认副作用）' : ''}
+                          </button>
+                        ) : null}
+                        <button className="bp-icon-btn sm" type="button" title="复制运行 ID" onClick={() => void navigator.clipboard.writeText(r.id)}>
+                          <Copy size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          )}
+        </main>
+      </div>
     </div>
-  </div>
+  )
 }

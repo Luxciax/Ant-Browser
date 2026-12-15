@@ -1,8 +1,7 @@
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { BrowserRouter as Router, useLocation } from "react-router-dom";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { BrowserRouter as Router } from "react-router-dom";
 import { ThemeProvider } from "./shared/theme";
-import { Layout } from "./shared/layout";
-import { MODAL_EXIT_DURATION_MS, ToastContainer, Modal, Button, Loading, toast } from "./shared/components";
+import { MODAL_EXIT_DURATION_MS, ToastContainer, Modal, Button, toast } from "./shared/components";
 import { AlertCircle } from "lucide-react";
 import { AppRoutes } from "./routes/AppRoutes";
 import { lazyNamed } from "./routes/lazyNamed";
@@ -182,6 +181,8 @@ function CloseConfirmModal() {
   }, []);
 
   useEffect(() => {
+    const runtime = (window as any).runtime;
+    if (!runtime?.Environment) return;
     let cancelled = false;
 
     Environment()
@@ -312,7 +313,7 @@ function CloseConfirmModal() {
             <>
               <Button
                 variant="secondary"
-                className="w-full !bg-[#f3f4f6] !border-[#e5e7eb] !text-[var(--color-text-primary)] hover:!bg-[#e5e7eb]"
+                className="w-full"
                 onClick={supportsTray ? handleMinimize : closeModal}
                 disabled={quitting}
               >
@@ -344,64 +345,26 @@ function CloseConfirmModal() {
 }
 
 function AppFrame({
-  routeFallback,
   onOpenQuickLaunch,
 }: {
-  routeFallback: ReactNode;
   onOpenQuickLaunch: () => void;
 }) {
-  const location = useLocation();
-  const path = location.pathname;
-  const isFishEditRoute = path.startsWith("/browser/edit/");
-  const isFishDetailRoute = path.startsWith("/browser/detail/");
-  const isFishCopyRoute = path.startsWith("/browser/copy/");
-  const isFishAutomationRoute =
-    path === "/browser/automation" || path.startsWith("/browser/automation/");
-  const isFishStandaloneRoute = [
-    "/browser/list",
-    "/browser/list-v2",
-    "/browser/proxy-pool",
-    "/browser/cores",
-    "/browser/extensions",
-    "/browser/bookmarks",
-    "/browser/logs",
-    "/browser/tags",
-    "/browser/workflows",
-    "/system/docs",
-    "/system/control",
-    "/settings",
-    "/profile",
-    "/charts",
-  ].includes(path);
-  const isFishRoute =
-    isFishEditRoute ||
-    isFishDetailRoute ||
-    isFishCopyRoute ||
-    isFishAutomationRoute ||
-    isFishStandaloneRoute;
   const content = (
     <Suspense
       fallback={
-        isFishRoute ? (
-          <div className="fish-content">
-            <div className="fish-empty">
-              <strong>页面加载中</strong>
-              <span>正在加载 Fish 界面。</span>
-            </div>
+        <div className="bp-content">
+          <div className="fish-empty">
+            <strong>页面加载中</strong>
+            <span>正在初始化工作台视图…</span>
           </div>
-        ) : (
-          routeFallback
-        )
+        </div>
       }
     >
       <AppRoutes />
     </Suspense>
   );
 
-  if (isFishRoute) {
-    return <FishShell onOpenQuickLaunch={onOpenQuickLaunch}>{content}</FishShell>;
-  }
-  return <Layout>{content}</Layout>;
+  return <FishShell onOpenQuickLaunch={onOpenQuickLaunch}>{content}</FishShell>;
 }
 
 function App() {
@@ -411,11 +374,6 @@ function App() {
   useWailsNotifications();
   useGlobalErrorNotifications();
   const [quickLaunchOpen, setQuickLaunchOpen] = useState(false);
-  const routeFallback = (
-    <div className="flex min-h-[240px] items-center justify-center py-10">
-      <Loading text="页面加载中..." />
-    </div>
-  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -436,7 +394,6 @@ function App() {
     <ThemeProvider>
       <Router>
         <AppFrame
-          routeFallback={routeFallback}
           onOpenQuickLaunch={() => setQuickLaunchOpen(true)}
         />
         <ToastContainer />
