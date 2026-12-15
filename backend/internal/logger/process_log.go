@@ -24,13 +24,29 @@ type ProcessLog struct {
 // between writes, so an early Close in a legacy launcher cannot break its child.
 func NewProcessLog(base string) (*ProcessLog, error) {
 	ext := filepath.Ext(base)
-	path := strings.TrimSuffix(base, ext) + "-" + time.Now().UTC().Format("20060102T150405.000000000") + ext
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	stem := strings.TrimSuffix(base, ext)
+	ts := time.Now().UTC().Format("20060102T150405.000000000")
+	var (
+		path string
+		f    *os.File
+		err  error
+	)
+	for attempt := 0; attempt < 100; attempt++ {
+		if attempt == 0 {
+			path = stem + "-" + ts + ext
+		} else {
+			path = fmt.Sprintf("%s-%s-%02d%s", stem, ts, attempt, ext)
+		}
+		f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err == nil || !os.IsExist(err) {
+			break
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
 	f.Close()
-	files, _ := filepath.Glob(strings.TrimSuffix(base, ext) + "-*" + ext)
+	files, _ := filepath.Glob(stem + "-*" + ext)
 	sort.Strings(files)
 	if len(files) > 4 {
 		for _, old := range files[:len(files)-4] {
