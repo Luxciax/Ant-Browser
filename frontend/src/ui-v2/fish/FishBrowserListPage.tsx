@@ -11,11 +11,14 @@ import {
   DownloadSimple,
   FolderOpen,
   Gauge,
+  GlobeHemisphereWest,
   Key,
   List,
   MagnifyingGlass,
+  MapPin,
   PencilSimple,
   Play,
+  Plus,
   PuzzlePiece,
   ShareNetwork,
   SidebarSimple,
@@ -23,8 +26,10 @@ import {
   Square,
   SquaresFour,
   StopCircle,
+  Tag,
   Trash,
   UploadSimple,
+  Users,
   X,
 } from './AppIcons'
 import { toast } from '../../shared/components'
@@ -34,8 +39,10 @@ import type {
   BrowserProfilePackageImportAction,
   BrowserProfilePackageImportPreview,
   BrowserProxy,
+  ProxyIPHealthResult,
 } from '../../modules/browser/types'
 import {
+  browserProxyCheckIPHealth,
   browserProxyTestSpeed,
   deleteBrowserProfile,
   exportBrowserProfilePackage,
@@ -71,6 +78,76 @@ function formatUpdatedAt(value: string) {
   return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+const DIRECT_PROXY_ID = '__direct__'
+
+function parseProxyIPHealth(raw?: string): Partial<ProxyIPHealthResult> | null {
+  if (!raw || !raw.trim()) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Partial<ProxyIPHealthResult>
+    }
+  } catch {
+    // ignore malformed json
+  }
+  return null
+}
+
+function isDirectProxy(profile: BrowserProfile, proxy?: BrowserProxy): boolean {
+  const pid = (profile.proxyId || '').trim()
+  const cfg = (profile.proxyConfig || proxy?.proxyConfig || '').trim().toLowerCase()
+  if (!pid && !cfg) return true
+  if (pid === DIRECT_PROXY_ID || cfg === 'direct://') return true
+  return false
+}
+
+function resolveCountryMeta(
+  profile: BrowserProfile,
+  proxy: BrowserProxy | undefined,
+  override?: ProxyIPHealthResult,
+): {
+  label: string
+  tooltip: string
+  isResidential: boolean
+  muted: boolean
+  canProbe: boolean
+} {
+  if (isDirectProxy(profile, proxy)) {
+    return {
+      label: '本地直连',
+      tooltip: '当前未绑定代理节点，使用本机网络出口',
+      isResidential: false,
+      muted: true,
+      canProbe: false,
+    }
+  }
+  const health = override || parseProxyIPHealth(proxy?.lastIPHealthJson)
+  if (health && health.ok && (health.country || health.region || health.city)) {
+    const countryText = [health.country, health.city || health.region].filter(Boolean).join(' · ')
+    const detailParts = [
+      health.country,
+      health.region,
+      health.city,
+      health.ip ? `IP: ${health.ip}` : '',
+      health.asOrganization ? health.asOrganization : '',
+    ].filter(Boolean)
+    return {
+      label: countryText,
+      tooltip: detailParts.join(' · '),
+      isResidential: Boolean(health.isResidential),
+      muted: false,
+      canProbe: Boolean(profile.proxyId && profile.proxyId !== DIRECT_PROXY_ID),
+    }
+  }
+  return {
+    label: profile.proxyId ? '未检测国家' : '自定义代理',
+    tooltip: profile.proxyId ? '点击右侧「检测」获取该代理出口 IP 所属国家' : profile.proxyConfig || '本地自定义代理',
+    isResidential: false,
+    muted: true,
+    canProbe: Boolean(profile.proxyId && profile.proxyId !== DIRECT_PROXY_ID),
+  }
+}
+
 export function FishBrowserListPage() {
   const navigate = useNavigate()
   const { viewMode, setViewMode, filters, setFilters } = useBrowserListViewState()
@@ -98,6 +175,10 @@ export function FishBrowserListPage() {
   const [trashOpen, setTrashOpen] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
+  const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(new Set())
+  const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set())
+  const [probingProxyId, setProbingProxyId] = useState<string>('')
+  const [ipHealthOverrides, setIpHealthOverrides] = useState<Record<string, ProxyIPHealthResult>>({})
 
   const loadCores = useCallback(async () => {
     try {
@@ -167,7 +248,51 @@ export function FishBrowserListPage() {
   }, [detailProfileId])
 
   const groupNameMap = useMemo(() => new Map(groups.map((group) => [group.groupId, group.groupName])), [groups])
+  const proxyMap = useMemo(() => new Map(proxies.map((proxy) => [proxy.proxyId, proxy])), [proxies])
   const proxyNameMap = useMemo(() => new Map(proxies.map((proxy) => [proxy.proxyId, proxy.proxyName || proxy.proxyId])), [proxies])
+
+  const toggleExpandedAccounts = (profileId: string) => {
+    setExpandedAccounts((current) => {
+      const next = new Set(current)
+      next.has(profileId) ? next.delete(profileId) : next.add(profileId)
+      return next
+    })
+  }
+
+  const toggleExpandedTags = (profileId: string) => {
+    setExpandedTags((current) => {
+      const next = new Set(current)
+      next.has(profileId) ? next.delete(profileId) : next.add(profileId)
+      return next
+    })
+  }
+
+  const copyAccountText = async (account: string) => {
+    try {
+      await navigator.clipboard.writeText(account)
+      toast.success(`已复制账号：${account}`)
+    } catch {
+      toast.error('复制失败，请手动复制')
+    }
+  }
+
+  const handleProbeProxyCountry = async (proxyId: string) => {
+    if (!proxyId || proxyId === DIRECT_PROXY_ID || probingProxyId === proxyId) return
+    setProbingProxyId(proxyId)
+    try {
+      const result = await browserProxyCheckIPHealth(proxyId)
+      setIpHealthOverrides((current) => ({ ...current, [proxyId]: result }))
+      if (result.ok && result.country) {
+        toast.success(`IP 归属：${[result.country, result.city].filter(Boolean).join(' · ')}`)
+      } else {
+        toast.error(result.error || '未能解析出口 IP 国家')
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'IP 归属检测失败')
+    } finally {
+      setProbingProxyId('')
+    }
+  }
   const errorCount = useMemo(() => profiles.filter((profile) => Boolean(profile.lastError)).length, [profiles])
   const selectedProfiles = useMemo(() => profiles.filter((profile) => selectedIds.has(profile.profileId)), [profiles, selectedIds])
   const searchValue = filters.keyword || filters.kwSearch
@@ -689,12 +814,24 @@ export function FishBrowserListPage() {
             const selected = selectedIds.has(profile.profileId)
             const { status, starting, stopping, runtimeStoppable, dotClass, pillClass } = resolveBadgeMeta(profile)
             const groupName = profile.groupId ? groupNameMap.get(profile.groupId) || profile.groupId : ''
-            const proxyName = profile.proxyId
-              ? proxyNameMap.get(profile.proxyId) || profile.proxyId
-              : profile.proxyConfig
-                ? '自定义代理'
-                : '直连（不走代理）'
-            const coreLabel = getProfileCoreLabel(profile)
+            const proxyObj = profile.proxyId ? proxyMap.get(profile.proxyId) : undefined
+            const direct = isDirectProxy(profile, proxyObj)
+            const proxyName = direct
+              ? '直连（点击设置）'
+              : profile.proxyId
+                ? proxyNameMap.get(profile.proxyId) || profile.proxyId
+                : profile.proxyConfig
+                  ? '自定义代理'
+                  : '直连（点击设置）'
+            const countryMeta = resolveCountryMeta(profile, proxyObj, profile.proxyId ? ipHealthOverrides[profile.proxyId] : undefined)
+            const accounts = (profile.keywords || []).map((item) => item.trim()).filter(Boolean)
+            const tags = (profile.tags || []).map((item) => item.trim()).filter(Boolean)
+            const accExpanded = expandedAccounts.has(profile.profileId)
+            const tagExpanded = expandedTags.has(profile.profileId)
+            const visibleAccounts = accExpanded ? accounts : accounts.slice(0, 3)
+            const hiddenAccountsCount = accounts.length - visibleAccounts.length
+            const visibleTags = tagExpanded ? tags : tags.slice(0, 5)
+            const hiddenTagsCount = tags.length - visibleTags.length
             const tone = `t${(index % 3) + 1}`
 
             return (
@@ -737,29 +874,170 @@ export function FishBrowserListPage() {
                   </div>
                 </div>
 
-                <div className="bp-spec">
+                {/* 核心网络参数：IP 所属国家 + 代理节点快捷设置 */}
+                <div className="bp-spec" onClick={(event) => event.stopPropagation()}>
                   <div className="bp-spec-r">
-                    <span>代理节点</span>
-                    <strong title={proxyName}>{proxyName}</strong>
+                    <span className="bp-spec-label">
+                      <MapPin size={13} weight="duotone" />
+                      IP 国家
+                    </span>
+                    <div className="bp-spec-val">
+                      <span
+                        className={`bp-country-badge${countryMeta.muted ? ' muted' : ''}`}
+                        title={countryMeta.tooltip}
+                      >
+                        <span>{countryMeta.label}</span>
+                        {countryMeta.isResidential ? <em className="bp-country-tag" style={{ fontStyle: 'normal' }}>住宅</em> : null}
+                      </span>
+                      {countryMeta.canProbe ? (
+                        <button
+                          type="button"
+                          className="bp-probe-btn"
+                          title="检测代理出口 IP 归属国家"
+                          disabled={probingProxyId === profile.proxyId}
+                          onClick={() => void handleProbeProxyCountry(profile.proxyId)}
+                        >
+                          <ArrowsClockwise size={11} weight="bold" />
+                          {probingProxyId === profile.proxyId ? '检测中' : countryMeta.muted ? '检测' : '刷新'}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="bp-spec-r">
-                    <span>内核 / 指纹</span>
-                    <strong title={coreLabel}>
-                      {coreLabel}
-                      {profile.fingerprintArgs?.length ? ` · ${profile.fingerprintArgs.length} 项` : ''}
-                    </strong>
+                    <span className="bp-spec-label">
+                      <GlobeHemisphereWest size={13} weight="duotone" />
+                      代理节点
+                    </span>
+                    <div className="bp-spec-val">
+                      <button
+                        type="button"
+                        className="bp-inline-proxy-btn"
+                        title={`当前代理：${proxyName}（点击切换代理节点）`}
+                        onClick={() => setProxyPickerProfile(profile)}
+                      >
+                        <span>{proxyName}</span>
+                        {proxyObj?.lastTestOk && typeof proxyObj.lastLatencyMs === 'number' && !direct ? (
+                          <em className="bp-inline-latency" style={{ fontStyle: 'normal' }}>
+                            {proxyObj.lastLatencyMs}ms
+                          </em>
+                        ) : null}
+                        <SlidersHorizontal size={12} weight="regular" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="bp-spec-r">
-                    <span>最近使用</span>
-                    <strong className="mono">{formatUpdatedAt(profile.lastStartAt || profile.updatedAt)}</strong>
+                </div>
+
+                {/* 多账号展示区 */}
+                <div className="bp-card-block" onClick={(event) => event.stopPropagation()}>
+                  <div className="bp-card-block-head">
+                    <span className="bp-card-block-title">
+                      <Users size={13} weight="duotone" />
+                      关联账号
+                      {accounts.length > 0 ? <span className="bp-count-dot">{accounts.length}</span> : null}
+                    </span>
+                    <button
+                      type="button"
+                      className="bp-card-micro-btn"
+                      title="管理此环境的关联账号"
+                      onClick={() => setKeywordsProfile(profile)}
+                    >
+                      <Plus size={11} weight="bold" />
+                      管理
+                    </button>
+                  </div>
+                  <div className="bp-chip-wrap">
+                    {accounts.length === 0 ? (
+                      <button
+                        type="button"
+                        className="bp-acc-empty"
+                        onClick={() => setKeywordsProfile(profile)}
+                      >
+                        <Plus size={11} weight="bold" />
+                        添加关联账号
+                      </button>
+                    ) : (
+                      <>
+                        {visibleAccounts.map((acc, accIndex) => (
+                          <button
+                            key={`${profile.profileId}-acc-${accIndex}-${acc}`}
+                            type="button"
+                            className="bp-acc-chip"
+                            title={`${acc}（单击复制）`}
+                            onClick={() => void copyAccountText(acc)}
+                          >
+                            <span>{acc}</span>
+                            <Copy size={11} weight="regular" />
+                          </button>
+                        ))}
+                        {hiddenAccountsCount > 0 ? (
+                          <button
+                            type="button"
+                            className="bp-more-chip"
+                            onClick={() => toggleExpandedAccounts(profile.profileId)}
+                          >
+                            +{hiddenAccountsCount} 个账号
+                          </button>
+                        ) : accounts.length > 3 ? (
+                          <button
+                            type="button"
+                            className="bp-more-chip"
+                            onClick={() => toggleExpandedAccounts(profile.profileId)}
+                          >
+                            收起
+                          </button>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* 多标签展示区 */}
+                <div className="bp-card-block" onClick={(event) => event.stopPropagation()}>
+                  <div className="bp-card-block-head">
+                    <span className="bp-card-block-title">
+                      <Tag size={13} weight="duotone" />
+                      标签
+                      {tags.length > 0 ? <span className="bp-count-dot">{tags.length}</span> : null}
+                    </span>
+                  </div>
+                  <div className="bp-chip-wrap">
+                    {tags.length === 0 ? (
+                      <span className="bp-pill" style={{ opacity: 0.65 }}>无标签</span>
+                    ) : (
+                      <>
+                        {visibleTags.map((tag, idx) => (
+                          <span key={tag} className={`bp-pill${idx === 0 ? ' accent' : ''}`}>{tag}</span>
+                        ))}
+                        {hiddenTagsCount > 0 ? (
+                          <button
+                            type="button"
+                            className="bp-more-chip"
+                            onClick={() => toggleExpandedTags(profile.profileId)}
+                          >
+                            +{hiddenTagsCount}
+                          </button>
+                        ) : tags.length > 5 ? (
+                          <button
+                            type="button"
+                            className="bp-more-chip"
+                            onClick={() => toggleExpandedTags(profile.profileId)}
+                          >
+                            收起
+                          </button>
+                        ) : null}
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <div className="bp-card-foot" onClick={(event) => event.stopPropagation()}>
-                  {(profile.tags || []).slice(0, 2).map((tag, idx) => (
-                    <span key={tag} className={`bp-pill${idx === 0 ? ' accent' : ''}`}>{tag}</span>
-                  ))}
-                  {profile.debugPort ? <span className="bp-code">:{profile.debugPort}</span> : null}
+                  {profile.debugPort ? (
+                    <span className="bp-code">:{profile.debugPort}</span>
+                  ) : (
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                      {formatUpdatedAt(profile.lastStartAt || profile.updatedAt)}
+                    </span>
+                  )}
                   <span className="fish-spacer" />
                   <button
                     type="button"
@@ -796,11 +1074,11 @@ export function FishBrowserListPage() {
             <thead>
               <tr>
                 {selectionMode ? <th style={{ width: 42 }} /> : null}
-                <th>环境</th>
-                <th style={{ width: 120 }}>状态</th>
+                <th>环境与标签</th>
+                <th>关联账号</th>
+                <th style={{ width: 108 }}>状态</th>
+                <th>IP 国家</th>
                 <th>代理节点</th>
-                <th>内核 / 指纹</th>
-                <th style={{ width: 132 }}>最近使用</th>
                 <th style={{ width: 158, textAlign: 'right' }}>操作</th>
               </tr>
             </thead>
@@ -809,12 +1087,18 @@ export function FishBrowserListPage() {
                 const selected = selectedIds.has(profile.profileId)
                 const { status, starting, stopping, runtimeStoppable, dotClass, pillClass } = resolveBadgeMeta(profile)
                 const groupName = profile.groupId ? groupNameMap.get(profile.groupId) || profile.groupId : ''
-                const proxyName = profile.proxyId
-                  ? proxyNameMap.get(profile.proxyId) || profile.proxyId
-                  : profile.proxyConfig
-                    ? '自定义代理'
-                    : '直连'
-                const coreLabel = getProfileCoreLabel(profile)
+                const proxyObj = profile.proxyId ? proxyMap.get(profile.proxyId) : undefined
+                const direct = isDirectProxy(profile, proxyObj)
+                const proxyName = direct
+                  ? '直连'
+                  : profile.proxyId
+                    ? proxyNameMap.get(profile.proxyId) || profile.proxyId
+                    : profile.proxyConfig
+                      ? '自定义代理'
+                      : '直连'
+                const countryMeta = resolveCountryMeta(profile, proxyObj, profile.proxyId ? ipHealthOverrides[profile.proxyId] : undefined)
+                const accounts = (profile.keywords || []).map((item) => item.trim()).filter(Boolean)
+                const tags = (profile.tags || []).map((item) => item.trim()).filter(Boolean)
                 const tone = `t${(index % 3) + 1}`
 
                 return (
@@ -845,33 +1129,96 @@ export function FishBrowserListPage() {
                             <strong style={{ fontWeight: 640 }}>{profile.profileName}</strong>
                             {groupName ? <span className="bp-pill">{groupName}</span> : null}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 }}>
                             <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                              {profile.launchCode || profile.profileId}
+                              {profile.launchCode || profile.profileId.slice(0, 10)}
                             </span>
-                            {(profile.tags || []).slice(0, 2).map((tag) => (
-                              <span key={tag} className="bp-code">{tag}</span>
+                            {tags.slice(0, 4).map((tag, idx) => (
+                              <span key={tag} className={`bp-pill${idx === 0 ? ' accent' : ''}`} style={{ height: 19, fontSize: 10.5 }}>
+                                {tag}
+                              </span>
                             ))}
+                            {tags.length > 4 ? (
+                              <span className="bp-code" title={tags.join('、')}>+{tags.length - 4}</span>
+                            ) : null}
                           </div>
                         </div>
+                      </div>
+                    </td>
+                    <td onClick={(event) => event.stopPropagation()}>
+                      <div className="bp-chip-wrap" style={{ maxWidth: 260 }}>
+                        {accounts.length === 0 ? (
+                          <button type="button" className="bp-acc-empty" onClick={() => setKeywordsProfile(profile)}>
+                            <Plus size={11} weight="bold" />添加
+                          </button>
+                        ) : (
+                          <>
+                            {accounts.slice(0, 2).map((acc, accIdx) => (
+                              <button
+                                key={`${profile.profileId}-tacc-${accIdx}-${acc}`}
+                                type="button"
+                                className="bp-acc-chip"
+                                title={`${acc}（单击复制）`}
+                                onClick={() => void copyAccountText(acc)}
+                              >
+                                <span>{acc}</span>
+                                <Copy size={10} weight="regular" />
+                              </button>
+                            ))}
+                            {accounts.length > 2 ? (
+                              <button
+                                type="button"
+                                className="bp-more-chip"
+                                title={accounts.join(' / ')}
+                                onClick={() => setKeywordsProfile(profile)}
+                              >
+                                +{accounts.length - 2}
+                              </button>
+                            ) : null}
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
                       <span className={`bp-pill${pillClass ? ` ${pillClass}` : ''}`}>{status.label}</span>
                     </td>
-                    <td style={{ maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {proxyName}
-                    </td>
-                    <td>
-                      <span>{coreLabel}</span>
-                      {profile.fingerprintArgs?.length ? (
-                        <span className="mono" style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--muted)' }}>
-                          ({profile.fingerprintArgs.length} 项)
+                    <td onClick={(event) => event.stopPropagation()}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span
+                          className={`bp-country-badge${countryMeta.muted ? ' muted' : ''}`}
+                          title={countryMeta.tooltip}
+                        >
+                          <span>{countryMeta.label}</span>
+                          {countryMeta.isResidential ? <em className="bp-country-tag" style={{ fontStyle: 'normal' }}>住宅</em> : null}
                         </span>
-                      ) : null}
+                        {countryMeta.canProbe ? (
+                          <button
+                            type="button"
+                            className="bp-probe-btn"
+                            title="检测出口 IP 国家"
+                            disabled={probingProxyId === profile.proxyId}
+                            onClick={() => void handleProbeProxyCountry(profile.proxyId)}
+                          >
+                            <ArrowsClockwise size={11} weight="bold" />
+                          </button>
+                        ) : null}
+                      </div>
                     </td>
-                    <td className="mono" style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                      {formatUpdatedAt(profile.lastStartAt || profile.updatedAt)}
+                    <td onClick={(event) => event.stopPropagation()} style={{ maxWidth: 210 }}>
+                      <button
+                        type="button"
+                        className="bp-inline-proxy-btn"
+                        title={`当前代理：${proxyName}（点击切换）`}
+                        onClick={() => setProxyPickerProfile(profile)}
+                      >
+                        <span>{proxyName}</span>
+                        {proxyObj?.lastTestOk && typeof proxyObj.lastLatencyMs === 'number' && !direct ? (
+                          <em className="bp-inline-latency" style={{ fontStyle: 'normal' }}>
+                            {proxyObj.lastLatencyMs}ms
+                          </em>
+                        ) : null}
+                        <SlidersHorizontal size={12} weight="regular" />
+                      </button>
                     </td>
                     <td onClick={(event) => event.stopPropagation()}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
@@ -935,7 +1282,7 @@ export function FishBrowserListPage() {
           </button>
           <div className="fish-menu-sep" />
           <button className="fish-menu-item" type="button" onClick={() => void runMenuAction('keywords', rowMenu.profile)}>
-            <Key size={15} weight="regular" />关键字管理
+            <Users size={15} weight="duotone" />关联账号管理
           </button>
           <button className="fish-menu-item" type="button" onClick={() => void runMenuAction('extensions', rowMenu.profile)}>
             <PuzzlePiece size={15} weight="duotone" />实例扩展

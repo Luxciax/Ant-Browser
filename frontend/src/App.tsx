@@ -2,7 +2,12 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter as Router } from "react-router-dom";
 import { ThemeProvider } from "./shared/theme";
 import { MODAL_EXIT_DURATION_MS, ToastContainer, Modal, Button, toast } from "./shared/components";
-import { AlertCircle } from "lucide-react";
+import { WarningCircle } from "./ui-v2/fish/AppIcons";
+import {
+  getCloseBehaviorPreference,
+  setCloseBehaviorPreference,
+  type CloseBehaviorPreference,
+} from "./shared/utils/closeBehavior";
 import { AppRoutes } from "./routes/AppRoutes";
 import { lazyNamed } from "./routes/lazyNamed";
 import { useNotificationStore } from "./store/notificationStore";
@@ -151,15 +156,21 @@ function useGlobalErrorNotifications() {
 function CloseConfirmModal() {
   const [open, setOpen] = useState(false);
   const [platform, setPlatform] = useState("windows");
+  const [rememberChoice, setRememberChoice] = useState(false);
   const [quittingAction, setQuittingAction] = useState<
     "app-only" | "app-and-browser" | null
   >(null);
   const closeActionTimerRef = useRef<number | null>(null);
+  const platformRef = useRef("windows");
   const importInProgress = useBackupStore((s) => s.importInProgress);
   const importProgress = useBackupStore((s) => s.importProgress);
   const importMessage = useBackupStore((s) => s.importMessage);
   const supportsTray = platform === "windows";
   const quitting = quittingAction !== null;
+
+  useEffect(() => {
+    platformRef.current = platform;
+  }, [platform]);
 
   useEffect(() => () => {
     if (closeActionTimerRef.current !== null) {
@@ -167,12 +178,51 @@ function CloseConfirmModal() {
     }
   }, []);
 
+  const executeQuitAppOnlyImmediate = async () => {
+    try {
+      await QuitAppOnlyApp();
+    } catch (error) {
+      console.error("QuitAppOnly failed", error);
+      setQuittingAction(null);
+    }
+  };
+
+  const executeQuitAllImmediate = async () => {
+    try {
+      await Promise.race([
+        ForceQuitApp(),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    } catch (error) {
+      console.error("ForceQuit failed, falling back to runtime.Quit()", error);
+    }
+    Quit();
+  };
+
   useEffect(() => {
     const runtime = (window as any).runtime;
     if (!runtime?.EventsOn) return;
 
     const off = runtime.EventsOn("app:request-close", () => {
+      const backupImporting = useBackupStore.getState().importInProgress;
+      if (!backupImporting) {
+        const pref = getCloseBehaviorPreference();
+        const canTray = platformRef.current === "windows";
+        if (pref === "minimize" && canTray) {
+          WindowHide();
+          return;
+        }
+        if (pref === "quit-app-only") {
+          void executeQuitAppOnlyImmediate();
+          return;
+        }
+        if (pref === "quit-all") {
+          void executeQuitAllImmediate();
+          return;
+        }
+      }
       setQuittingAction(null);
+      setRememberChoice(false);
       setOpen(true);
     });
     return () => {
@@ -213,8 +263,15 @@ function CloseConfirmModal() {
     }, MODAL_EXIT_DURATION_MS);
   };
 
+  const persistIfChecked = (pref: CloseBehaviorPreference) => {
+    if (!importInProgress && rememberChoice) {
+      setCloseBehaviorPreference(pref);
+    }
+  };
+
   const handleMinimize = () => {
     if (quitting) return;
+    persistIfChecked("minimize");
     closeAfterAnimation(() => {
       if (supportsTray) {
         WindowHide();
@@ -225,49 +282,34 @@ function CloseConfirmModal() {
   };
 
   const handleQuitAppOnly = () => {
+    persistIfChecked("quit-app-only");
     setQuittingAction("app-only");
-    closeAfterAnimation(async () => {
-      try {
-        await QuitAppOnlyApp();
-      } catch (error) {
-        console.error("QuitAppOnly failed", error);
-        setQuittingAction(null);
-      }
-    });
+    closeAfterAnimation(executeQuitAppOnlyImmediate);
   };
 
   const handleQuitAppAndBrowsers = () => {
+    persistIfChecked("quit-all");
     setQuittingAction("app-and-browser");
-    closeAfterAnimation(async () => {
-      try {
-        await Promise.race([
-          ForceQuitApp(),
-          new Promise((resolve) => setTimeout(resolve, 1200)),
-        ]);
-      } catch (error) {
-        console.error("ForceQuit failed, falling back to runtime.Quit()", error);
-      }
-      Quit();
-    });
+    closeAfterAnimation(executeQuitAllImmediate);
   };
 
   return (
     <Modal
       open={open}
       onClose={closeModal}
-      title={importInProgress ? "关闭应用确认" : undefined}
+      title={importInProgress ? "关闭应用确认" : "关闭应用"}
       width={importInProgress ? "360px" : "420px"}
       closable={!quitting}
     >
-      <div className="flex flex-col items-center pt-2 pb-6 px-4">
+      <div className="flex flex-col items-center pt-2 pb-5 px-4">
         <div
-          className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${
-            importInProgress
-              ? "bg-amber-50 text-amber-500"
-              : "bg-red-50 text-red-500"
-          }`}
+          className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
+          style={{
+            background: importInProgress ? "var(--amber-soft, #fef3c7)" : "var(--red-soft, #fee2e2)",
+            color: importInProgress ? "var(--amber, #d97706)" : "var(--red, #dc2626)",
+          }}
         >
-          <AlertCircle className="w-6 h-6" />
+          <WarningCircle size={24} weight="duotone" />
         </div>
         {importInProgress && (
           <h3 className="text-lg font-medium text-[var(--color-text-primary)] mb-2">
@@ -282,10 +324,37 @@ function CloseConfirmModal() {
             {importMessage || "强制关闭会中断本次导入，是否仍要关闭应用？"}
           </p>
         ) : (
-          <p className="mb-6 text-sm text-center text-[var(--color-text-secondary)]">
-            可仅退出应用，或连同浏览器一起关闭。
+          <p className="mb-4 text-sm text-center text-[var(--color-text-secondary)]">
+            可最小化到托盘、仅退出应用，或连同浏览器一起关闭。
           </p>
         )}
+
+        {!importInProgress ? (
+          <label
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 mb-4 rounded-xl cursor-pointer select-none text-xs"
+            style={{
+              background: "var(--surface-soft, rgba(128,128,128,0.08))",
+              border: "1px solid var(--line, rgba(128,128,128,0.18))",
+              color: "var(--text-2, var(--color-text-secondary))",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={rememberChoice}
+              disabled={quitting}
+              onChange={(event) => setRememberChoice(event.target.checked)}
+              style={{ width: 15, height: 15, accentColor: "var(--accent)", cursor: "pointer" }}
+            />
+            <span className="flex flex-col leading-snug">
+              <strong style={{ color: "var(--text, var(--color-text-primary))", fontWeight: 600 }}>
+                记住我的选择，下次不再提醒
+              </strong>
+              <span style={{ fontSize: 11, opacity: 0.78 }}>
+                后续可随时在「系统设置 → 通用与外观」中修改
+              </span>
+            </span>
+          </label>
+        ) : null}
 
         <div
           className={`w-full ${importInProgress ? "flex gap-3" : "flex flex-col gap-2"}`}

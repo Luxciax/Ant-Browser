@@ -14,22 +14,18 @@ import {
   GearSix,
   Info,
   MagnifyingGlass,
-  MoonStars,
-  Palette,
   Plus,
   PuzzlePiece,
   Robot,
   ShareNetwork,
   ShieldCheck,
   SquaresFour,
-  Sun,
   Tag,
   TerminalWindow,
   Trash,
   type PhosphorIcon,
 } from './AppIcons'
 import { projectConfig } from '../../config'
-import { themeConfigs, useTheme } from '../../shared/theme'
 import { useNotificationStore } from '../../store/notificationStore'
 import { fetchBrowserProfiles } from '../../modules/browser/api'
 import { normalizeBrowserRuntimeState } from '../../modules/browser/utils/runtimeState'
@@ -140,15 +136,12 @@ interface FishShellProps {
 
 export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
   const location = useLocation()
-  const { theme, themeConfig, isDark, setTheme, cycleTheme } = useTheme()
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [themePopoverOpen, setThemePopoverOpen] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [moreMenuTop, setMoreMenuTop] = useState(280)
   const [runningCount, setRunningCount] = useState(0)
 
   const notificationRef = useRef<HTMLDivElement>(null)
-  const themePopRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
 
   const { notifications, markAsRead, markAllAsRead, clearNotifications } = useNotificationStore()
@@ -158,9 +151,6 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
   const pageTitle = resolvePageTitle(path)
   const isEditRoute = path.startsWith('/browser/edit/')
   const showCreateEnvironment = path.startsWith('/browser/') && !isEditRoute
-
-  const warmThemes = useMemo(() => themeConfigs.filter((item) => item.family === 'warm'), [])
-  const coolThemes = useMemo(() => themeConfigs.filter((item) => item.family === 'cool'), [])
 
   const isMoreActive = useMemo(
     () =>
@@ -173,7 +163,6 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
   useEffect(() => {
     setMoreMenuOpen(false)
     setNotificationsOpen(false)
-    setThemePopoverOpen(false)
   }, [path])
 
   useEffect(() => {
@@ -181,9 +170,6 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
       const target = event.target as Node
       if (notificationRef.current && !notificationRef.current.contains(target)) {
         setNotificationsOpen(false)
-      }
-      if (themePopRef.current && !themePopRef.current.contains(target)) {
-        setThemePopoverOpen(false)
       }
       if (moreRef.current && !moreRef.current.contains(target)) {
         setMoreMenuOpen(false)
@@ -319,15 +305,6 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
               <i />
               {runningCount}
             </Link>
-            <button
-              type="button"
-              className="bp-dock-btn"
-              data-tip={`切换主题（当前：${themeConfig.name}）`}
-              aria-label="轮换主题配色"
-              onClick={cycleTheme}
-            >
-              {isDark ? <Sun size={18} weight="duotone" /> : <MoonStars size={18} weight="duotone" />}
-            </button>
             <Link
               to="/settings"
               data-tip="系统设置"
@@ -348,111 +325,7 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
               {pageTitle}
             </span>
 
-            {/* 方案 B+ · 8 套暖冷配色直切栏 */}
-            <div className="bp-palette-bar" role="group" aria-label="暖冷配色切换">
-              <span className="bp-pal-group">暖</span>
-              {warmThemes.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={`${item.name} · ${item.enName}`}
-                  className={`bp-swatch-btn${theme === item.id ? ' active' : ''}`}
-                  onClick={() => setTheme(item.id)}
-                >
-                  <span className="bp-sw-dot" style={{ background: item.swatches[0] }}>
-                    <i style={{ background: item.swatches[2] }} />
-                  </span>
-                  <span className="bp-sw-label">{item.name}</span>
-                </button>
-              ))}
-              <span className="bp-pal-sep" />
-              <span className="bp-pal-group">冷</span>
-              {coolThemes.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={`${item.name} · ${item.enName}`}
-                  className={`bp-swatch-btn${theme === item.id ? ' active' : ''}`}
-                  onClick={() => setTheme(item.id)}
-                >
-                  <span className="bp-sw-dot" style={{ background: item.swatches[0] }}>
-                    <i style={{ background: item.swatches[2] }} />
-                  </span>
-                  <span className="bp-sw-label">{item.name}</span>
-                </button>
-              ))}
-            </div>
-
             <div className="bp-top-actions">
-              <div className="fish-notification-wrap" ref={themePopRef}>
-                <button
-                  type="button"
-                  className="bp-palette-compact-btn"
-                  onClick={() => setThemePopoverOpen((open) => !open)}
-                >
-                  <Palette size={15} weight="duotone" />
-                  <span>{themeConfig.name}</span>
-                </button>
-                {themePopoverOpen ? (
-                  <div className="bp-theme-popover">
-                    <div className="bp-theme-pop-group">
-                      <div className="bp-theme-pop-label">
-                        <span>暖色系 Warm</span>
-                        <span>4 套</span>
-                      </div>
-                      <div className="bp-theme-pop-grid">
-                        {warmThemes.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`bp-theme-tile${theme === item.id ? ' active' : ''}`}
-                            onClick={() => {
-                              setTheme(item.id)
-                              setThemePopoverOpen(false)
-                            }}
-                          >
-                            <span className="bp-sw-dot" style={{ background: item.swatches[0] }}>
-                              <i style={{ background: item.swatches[2] }} />
-                            </span>
-                            <span className="bp-theme-tile-meta">
-                              <strong>{item.name}</strong>
-                              <small>{item.mode === 'dark' ? '深色' : '浅色'}</small>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="bp-theme-pop-group">
-                      <div className="bp-theme-pop-label">
-                        <span>冷色系 Cool</span>
-                        <span>4 套</span>
-                      </div>
-                      <div className="bp-theme-pop-grid">
-                        {coolThemes.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`bp-theme-tile${theme === item.id ? ' active' : ''}`}
-                            onClick={() => {
-                              setTheme(item.id)
-                              setThemePopoverOpen(false)
-                            }}
-                          >
-                            <span className="bp-sw-dot" style={{ background: item.swatches[0] }}>
-                              <i style={{ background: item.swatches[2] }} />
-                            </span>
-                            <span className="bp-theme-tile-meta">
-                              <strong>{item.name}</strong>
-                              <small>{item.mode === 'dark' ? '深色' : '浅色'}</small>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
               <button
                 type="button"
                 className="bp-cmd-btn"

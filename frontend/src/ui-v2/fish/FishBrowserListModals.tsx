@@ -48,11 +48,11 @@ export function FishKeywordsModal({ profile, onClose, onChanged }: ProfileModalP
     setSaving(true)
     try {
       await setProfileKeywords(profile.profileId, keywords)
-      toast.success('关键字已保存')
+      toast.success('账号与关键字已保存')
       await onChanged()
       onClose()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '关键字保存失败')
+      toast.error(error instanceof Error ? error.message : '账号与关键字保存失败')
     } finally {
       setSaving(false)
     }
@@ -61,18 +61,18 @@ export function FishKeywordsModal({ profile, onClose, onChanged }: ProfileModalP
   return (
     <div className="ui-v2-backdrop" onClick={onClose}>
       <div className="ui-v2-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="ui-v2-modal-head"><strong>关键字 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
+        <div className="ui-v2-modal-head"><strong>关联账号与关键字 · {profile.profileName}</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
-          <p className="ui-v2-modal-note">关键字用于账号、用途和备注等附加信息，也会参与实例列表搜索。</p>
+          <p className="ui-v2-modal-note">支持为一个环境录入多个关联账号（邮箱、用户名或备注），会直接展示在环境矩阵卡片上，并支持搜索与单击复制。</p>
           <div className="ui-v2-stack">
             {items.map((item, index) => (
               <div className="ui-v2-inline-field" key={index}>
-                <input className="ui-v2-input" value={item} onChange={(event) => setItems((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} placeholder="输入关键字" />
-                <button className="ui-v2-mini-icon" type="button" title="删除关键字" onClick={() => setItems((current) => current.length === 1 ? [''] : current.filter((_, itemIndex) => itemIndex !== index))}><Trash size={15} weight="regular" /></button>
+                <input className="ui-v2-input" value={item} onChange={(event) => setItems((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} placeholder="输入账号（如 user@example.com）或备注" />
+                <button className="ui-v2-mini-icon" type="button" title="删除此项" onClick={() => setItems((current) => current.length === 1 ? [''] : current.filter((_, itemIndex) => itemIndex !== index))}><Trash size={15} weight="regular" /></button>
               </div>
             ))}
           </div>
-          <button className="ui-v2-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={15} weight="bold" />添加关键字</button>
+          <button className="ui-v2-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={15} weight="bold" />添加账号</button>
         </div>
         <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="ui-v2-btn primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
       </div>

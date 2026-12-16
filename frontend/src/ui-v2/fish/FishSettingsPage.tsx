@@ -4,6 +4,13 @@ import { ArrowsClockwise, DownloadSimple, FloppyDisk, ShieldCheck } from './AppI
 import { toast } from '../../shared/components'
 import { themeConfigs, useTheme, type ThemeType } from '../../shared/theme'
 import {
+  CLOSE_BEHAVIOR_OPTIONS,
+  getCloseBehaviorPreference,
+  setCloseBehaviorPreference,
+  subscribeCloseBehaviorPreference,
+  type CloseBehaviorPreference,
+} from '../../shared/utils/closeBehavior'
+import {
   automationProbeSystemNode,
   automationRuntimeSelfCheck,
   fetchAutomationState,
@@ -45,6 +52,9 @@ export function FishSettingsPage() {
   const [nodeProbe, setNodeProbe] = useState<AutomationSystemNodeProbe | null>(null)
   const [runtimeCheck, setRuntimeCheck] = useState<AutomationRuntimeCheck | null>(null)
   const [resetSettingsOpen, setResetSettingsOpen] = useState(false)
+  const [closeBehavior, setCloseBehavior] = useState<CloseBehaviorPreference>(() => getCloseBehaviorPreference())
+
+  useEffect(() => subscribeCloseBehaviorPreference(setCloseBehavior), [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -111,6 +121,8 @@ export function FishSettingsPage() {
       ])
       setSettings(nextSettings)
       setTheme(nextSettings.theme as ThemeType)
+      setCloseBehaviorPreference('ask')
+      setCloseBehavior('ask')
       setAutomation(nextAutomation)
       setLaunch(nextLaunch)
       setNodePath(nextAutomation.settings.systemNodePath || nextAutomation.status.systemNodePath || '')
@@ -347,6 +359,31 @@ export function FishSettingsPage() {
                 </div>
               </div>
             </div>
+          </div>
+          <div className="fish-setting-row">
+            <div>
+              <strong>点击关闭按钮时</strong>
+              <span>控制点击窗口关闭按钮的行为；若之前在退出弹窗勾选了「不再提醒」，可在此随时修改或改回每次询问。</span>
+            </div>
+            <select
+              className="fish-select"
+              style={{ width: 240, flexShrink: 0 }}
+              aria-label="点击关闭按钮时的行为"
+              value={closeBehavior}
+              onChange={(event) => {
+                const next = event.target.value as CloseBehaviorPreference
+                setCloseBehavior(next)
+                setCloseBehaviorPreference(next)
+                const label = CLOSE_BEHAVIOR_OPTIONS.find((item) => item.value === next)?.label || next
+                toast.success(`关闭行为已更新为：${label}`)
+              }}
+            >
+              {CLOSE_BEHAVIOR_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="fish-setting-row"><div><strong>通知</strong><span>显示应用通知与异常提醒。</span></div><FishSwitch checked={settings.enableNotifications} onChange={(value) => setSettings({ ...settings, enableNotifications: value })} /></div>
           <div className="fish-setting-row"><div><strong>自动保存</strong><span>允许编辑页周期性保存草稿。</span></div><FishSwitch checked={settings.enableAutoSave} onChange={(value) => setSettings({ ...settings, enableAutoSave: value })} /></div>

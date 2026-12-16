@@ -73,7 +73,9 @@ export {
   TerminalWindow,
   Trash,
   UploadSimple,
+  Users,
   Warning,
+  WarningCircle,
   X,
   XCircle,
 } from '@phosphor-icons/react'

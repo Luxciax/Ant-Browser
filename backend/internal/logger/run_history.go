@@ -72,7 +72,9 @@ func (w *MemoryWriter) RunEntries(profile, run string) ([]MemoryLogEntry, int) {
 	if buf == nil {
 		return []MemoryLogEntry{}, 0
 	}
-	rows := append(append([]MemoryLogEntry{}, buf.entries...), buf.important...)
+	// Put protected copies first so stable sorting keeps them ahead of ordinary
+	// entries when their serialized millisecond timestamps are identical.
+	rows := append(append([]MemoryLogEntry{}, buf.important...), buf.entries...)
 	return MergeEntries(rows), buf.dropped
 }
 

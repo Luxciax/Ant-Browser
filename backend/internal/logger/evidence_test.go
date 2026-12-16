@@ -54,7 +54,11 @@ func TestCriticalEventBypassesFullQueueAndFlushPersists(t *testing.T) {
 
 func TestRunHistorySurvivesOtherProfileFloodAndRetainsFault(t *testing.T) {
 	w := &MemoryWriter{maxSize: 10}
-	fault := &LogEntry{Timestamp: time.Now(), Level: ERROR, Message: "fault", Fields: map[string]interface{}{"profile_id": "a", "run_id": "run-a", "event_id": "fault"}}
+	// MemoryLogEntry serializes timestamps to milliseconds. Keep the protected
+	// fault and later ordinary entries in the same millisecond to cover the
+	// coarse clock granularity used by Windows.
+	runTimestamp := time.Now().Truncate(time.Millisecond)
+	fault := &LogEntry{Timestamp: runTimestamp, Level: ERROR, Message: "fault", Fields: map[string]interface{}{"profile_id": "a", "run_id": "run-a", "event_id": "fault"}}
 	w.Write(fault)
 	for i := 0; i < 1000; i++ {
 		w.Write(&LogEntry{Timestamp: time.Now(), Level: INFO, Fields: map[string]interface{}{"profile_id": "b", "run_id": "run-b"}})
@@ -64,7 +68,7 @@ func TestRunHistorySurvivesOtherProfileFloodAndRetainsFault(t *testing.T) {
 		t.Fatalf("lost isolated context: %v", rows)
 	}
 	for i := 0; i < 500; i++ {
-		w.Write(&LogEntry{Timestamp: time.Now(), Level: INFO, Message: "ordinary", Fields: map[string]interface{}{"profile_id": "a", "run_id": "run-a"}})
+		w.Write(&LogEntry{Timestamp: runTimestamp, Level: INFO, Message: "ordinary", Fields: map[string]interface{}{"profile_id": "a", "run_id": "run-a"}})
 	}
 	rows, omitted := w.RunEntries("a", "run-a")
 	if omitted == 0 || rows[0].Message != "fault" || len(rows) > 288 {
