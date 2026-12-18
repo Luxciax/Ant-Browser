@@ -4,7 +4,6 @@ import {
   Bell,
   BookOpenText,
   BookmarkSimple,
-  BrandMarkIcon,
   ChartBar,
   CloudArrowUp,
   Cpu,
@@ -26,6 +25,7 @@ import {
   type PhosphorIcon,
 } from './AppIcons'
 import { projectConfig } from '../../config'
+import logoImage from '../../resources/images/logo.png'
 import { useNotificationStore } from '../../store/notificationStore'
 import { fetchBrowserProfiles } from '../../modules/browser/api'
 import { normalizeBrowserRuntimeState } from '../../modules/browser/utils/runtimeState'
@@ -220,7 +220,7 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
         {/* 方案 B+ · 64px 极细图标侧栏（Phosphor Duotone 柔和双色体系） */}
         <aside className="bp-rail" aria-label="主导航">
           <Link className="bp-brand-orb" to="/browser/list" title={`${projectConfig.name} · 回到环境矩阵`}>
-            <BrandMarkIcon size={20} />
+            <img src={logoImage} alt={projectConfig.name} className="bp-brand-logo" />
           </Link>
 
           <nav className="bp-rail-nav">

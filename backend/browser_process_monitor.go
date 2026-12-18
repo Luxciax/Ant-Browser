@@ -33,14 +33,15 @@ type browserProcessMonitor struct {
 	stderrDone   chan struct{}
 	waitDone     chan struct{}
 
-	mu           sync.Mutex
-	result       browserProcessExitResult
-	debugPort    int
-	profileID    string
-	runID        string
-	stopIntent   string
-	stopMethod   string
-	kernelBinary string
+	mu             sync.Mutex
+	result         browserProcessExitResult
+	debugPort      int
+	profileID      string
+	runID          string
+	stopIntent     string
+	stopMethod     string
+	kernelBinary   string
+	ownedDebugPort int
 }
 
 func newBrowserProcessMonitor(cmd *exec.Cmd) (*browserProcessMonitor, error) {

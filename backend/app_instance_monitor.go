@@ -36,7 +36,9 @@ func (a *App) waitBrowserProcess(profileId string, monitor *browserProcessMonito
 	}
 	a.browserMgr.Mutex.Unlock()
 
-	if wasRunning && debugPort > 0 {
+	// Wait has confirmed exit. A verified listener was the browser itself,
+	// so neither launcher grace nor an unrelated CIM scan is needed.
+	if wasRunning && debugPort > 0 && monitor.ownedDebugPort != debugPort {
 		snapshot, changed := a.waitForBrowserDebugReadyForMonitor(profileId, debugPort, browserLauncherDetachGraceWindow, monitor)
 		if warningSnapshot, warningChanged := a.finalizeDeferredStartTargetsForMonitor(profileId, debugPort, monitor); warningSnapshot != nil {
 			snapshot = warningSnapshot
@@ -53,13 +55,14 @@ func (a *App) waitBrowserProcess(profileId string, monitor *browserProcessMonito
 			a.emitBrowserInstanceUpdated(snapshot)
 		}
 
+		reachable := canConnectDebugPort(debugPort, 250*time.Millisecond)
 		a.browserMgr.Mutex.Lock()
 		profile, exists = a.browserMgr.Profiles[profileId]
 		if !a.browserProcessMonitorIsCurrentLocked(profileId, monitor) {
 			a.browserMgr.Mutex.Unlock()
 			return
 		}
-		if exists && profile.Running && profile.DebugPort == debugPort && profile.DebugReady && canConnectDebugPort(debugPort, 250*time.Millisecond) {
+		if exists && profile.Running && profile.DebugPort == debugPort && profile.DebugReady && reachable {
 			delete(a.browserMgr.BrowserProcesses, profileId)
 			// Resolve the real browser identity in waitDetachedBrowser. Do not
 			// discard PID and replace process evidence with a port-only heuristic.
@@ -102,7 +105,7 @@ func (a *App) waitBrowserProcess(profileId string, monitor *browserProcessMonito
 		}
 	}
 	a.browserMgr.Mutex.Unlock()
-	a.closeProfilePageSession(profileId)
+	defer a.closeProfilePageSession(profileId)
 
 	if wasRunning && err != nil && !expected {
 		a.recordDiagnosticIncident(profileId, monitor.runID, "browser.process_exited", map[string]interface{}{"process": proof, "pid": monitor.initialPID(), "exit_code": result.ExitCode, "kernel_binary": monitor.kernelBinary, "stderr_tail": result.StderrTail, "error": fmt.Sprint(err)})

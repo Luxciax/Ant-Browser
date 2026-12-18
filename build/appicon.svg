@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024" fill="none">
+  <title>Ant Browser — Prism A</title>
+  <defs>
+    <clipPath id="prism_clip">
+      <path d="M 256,0 C 372,0 446,0 479,33 C 512,66 512,140 512,256 C 512,372 512,446 479,479 C 446,512 372,512 256,512 C 140,512 66,512 33,479 C 0,446 0,372 0,256 C 0,140 0,66 33,33 C 66,0 140,0 256,0 Z"/>
+    </clipPath>
+    <linearGradient id="prism_bg" x1="48" y1="0" x2="464" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172042"/>
+      <stop offset="52%" stop-color="#0D1228"/>
+      <stop offset="100%" stop-color="#070914"/>
+    </linearGradient>
+    <radialGradient id="prism_glow1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(132 96) rotate(45) scale(340)">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#4338CA" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#4338CA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="prism_glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(392 128) rotate(130) scale(290)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#0284C7" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="prism_glow3" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(86 426) rotate(-35) scale(190 180)">
+      <stop offset="0%" stop-color="#1E4EE8" stop-opacity="0.92"/>
+      <stop offset="45%" stop-color="#1B46D8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1B46D8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="prism_rim" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="35%" stop-color="#93C5FD" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="prism_rightWing" x1="256" y1="104" x2="392" y2="398" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="32%" stop-color="#2050E8"/>
+      <stop offset="68%" stop-color="#1B4BE4"/>
+      <stop offset="100%" stop-color="#163ED4"/>
+    </linearGradient>
+    <linearGradient id="prism_bar" x1="196" y1="320" x2="348" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="prism_leftWing" x1="256" y1="100" x2="132" y2="398" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <filter id="prism_shadow" x="70" y="70" width="372" height="372" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#020617" flood-opacity="0.55"/>
+    </filter>
+    <filter id="prism_foldShadow" x="90" y="80" width="240" height="350" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="8" dy="8" stdDeviation="10" flood-color="#090D24" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#prism_clip)">
+    <rect width="512" height="512" fill="url(#prism_bg)"/>
+    <rect width="512" height="512" fill="url(#prism_glow1)"/>
+    <rect width="512" height="512" fill="url(#prism_glow2)"/>
+    <rect width="512" height="512" fill="url(#prism_glow3)"/>
+    <ellipse cx="256" cy="24" rx="280" ry="126" fill="#FFFFFF" fill-opacity="0.045"/>
+
+    <g filter="url(#prism_shadow)">
+      <path d="M 192,294 L 324,294 L 344,344 L 174,344 Z" fill="url(#prism_bar)"/>
+      <path d="M 206,296 L 310,296" stroke="#ECFEFF" stroke-opacity="0.72" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M 244,108 C 249,99 263,99 268,108 L 397,378 C 401,387 395,396 385,396 L 343,396 C 337,396 332,392 329,387 L 256,225 L 244,108 Z" fill="url(#prism_rightWing)"/>
+      <path d="M 268,118 L 389,374" stroke="#C7D2FE" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round"/>
+      <g filter="url(#prism_foldShadow)">
+        <path d="M 115,378 L 244,108 C 249,99 263,99 268,108 L 289,153 C 292,159 292,166 289,172 L 182,387 C 179,392 174,396 168,396 L 127,396 C 117,396 111,387 115,378 Z" fill="url(#prism_leftWing)"/>
+      </g>
+      <path d="M 124,376 L 248,116" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+
+    <path d="M 256,0 C 372,0 446,0 479,33 C 512,66 512,140 512,256 C 512,372 512,446 479,479 C 446,512 372,512 256,512 C 140,512 66,512 33,479 C 0,446 0,372 0,256 C 0,140 0,66 33,33 C 66,0 140,0 256,0 Z" stroke="url(#prism_rim)" stroke-width="4" fill="none"/>
+  </g>
+</svg>

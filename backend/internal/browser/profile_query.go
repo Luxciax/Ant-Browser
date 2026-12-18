@@ -11,17 +11,21 @@ func (m *Manager) List() []Profile {
 	log := logger.New("Browser")
 	m.InitData()
 	m.Mutex.Lock()
-	defer m.Mutex.Unlock()
+	provider := m.CodeProvider
 	list := make([]Profile, 0, len(m.Profiles))
 	for _, profile := range m.Profiles {
 		p := *profile
 		p.RuntimeState = NormalizeProfileRuntimeState(&p)
-		if m.CodeProvider != nil {
-			if code, err := m.CodeProvider.EnsureCode(p.ProfileId); err == nil {
-				p.LaunchCode = code
+		list = append(list, p)
+	}
+	m.Mutex.Unlock()
+	// Missing codes are provisioned on create or explicit use, never by a list read.
+	if provider != nil {
+		for i := range list {
+			if code, ok := provider.LookupCode(list[i].ProfileId); ok {
+				list[i].LaunchCode = code
 			}
 		}
-		list = append(list, p)
 	}
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].ProfileId < list[j].ProfileId

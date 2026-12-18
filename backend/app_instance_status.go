@@ -16,27 +16,43 @@ func shouldDetectExternalBrowserRuntime(profile *BrowserProfile) bool {
 		browser.NormalizeProfileRuntimeState(profile) == browser.RuntimeStopped
 }
 
+// Discovery can run CIM and CDP. Only apply its result to the same stopped generation.
+func (a *App) recoverExternalRuntime(id string, detect func(string) (browserRuntimeDetection, bool)) {
+	m := a.browserMgr
+	m.Mutex.Lock()
+	p := m.Profiles[id]
+	if !shouldDetectExternalBrowserRuntime(p) {
+		m.Mutex.Unlock()
+		return
+	}
+	dir, run, stop := m.ResolveUserDataDir(p), p.LastStartAt, p.LastStopAt
+	m.Mutex.Unlock()
+	d, ok := detect(dir)
+	if !ok || !d.DebugReady {
+		return
+	}
+	m.Mutex.Lock()
+	defer m.Mutex.Unlock()
+	if m.Profiles[id] == p && shouldDetectExternalBrowserRuntime(p) && p.LastStartAt == run && p.LastStopAt == stop && m.ResolveUserDataDir(p) == dir {
+		a.markProfileRunningLocked(id, p, nil, d.PID, d.DebugPort, true, "")
+	}
+}
+
 func (a *App) BrowserInstanceStatus(profileId string) (*BrowserProfile, error) {
+	a.recoverExternalRuntime(profileId, detectBrowserRuntimeByUserDataDir)
 	a.browserMgr.Mutex.Lock()
-	defer a.browserMgr.Mutex.Unlock()
-	profile, exists := a.browserMgr.Profiles[profileId]
-	if !exists {
+	snapshot := copyBrowserProfileSnapshot(a.browserMgr.Profiles[profileId])
+	provider := a.browserMgr.CodeProvider
+	a.browserMgr.Mutex.Unlock()
+	if snapshot == nil {
 		return nil, fmt.Errorf("profile not found")
 	}
-	a.ensureProfileLaunchCode(profile)
-	if shouldDetectExternalBrowserRuntime(profile) {
-		userDataDir := a.browserMgr.ResolveUserDataDir(profile)
-		if detection, ok := detectBrowserRuntimeByUserDataDir(userDataDir); ok && detection.DebugReady {
-			a.markProfileRunningLocked(profileId, profile, nil, detection.PID, detection.DebugPort, true, "")
-			logger.New("Browser").Warn("状态查询发现同一用户数据目录浏览器已运行，已同步实例状态",
-				logger.F("profile_id", profileId),
-				logger.F("user_data_dir", userDataDir),
-				logger.F("pid", detection.PID),
-				logger.F("debug_port", detection.DebugPort),
-			)
+	if provider != nil {
+		if code, ok := provider.LookupCode(profileId); ok {
+			snapshot.LaunchCode = code
 		}
 	}
-	return copyBrowserProfileSnapshot(profile), nil
+	return snapshot, nil
 }
 
 func (a *App) BrowserInstanceOpenUrl(profileId string, targetUrl string) (bool, error) {
@@ -47,6 +63,7 @@ func (a *App) BrowserInstanceOpenUrl(profileId string, targetUrl string) (bool, 
 	}
 
 	log := logger.New("Browser")
+	a.recoverExternalRuntime(profileId, detectBrowserRuntimeByUserDataDir)
 
 	a.browserMgr.Mutex.Lock()
 	profile, exists := a.browserMgr.Profiles[profileId]
@@ -54,30 +71,25 @@ func (a *App) BrowserInstanceOpenUrl(profileId string, targetUrl string) (bool, 
 		a.browserMgr.Mutex.Unlock()
 		return false, fmt.Errorf("打开地址失败：未找到实例配置（ID=%s）。请刷新列表后重试。", profileId)
 	}
-	a.ensureProfileLaunchCode(profile)
 	trackedCmd := a.browserMgr.BrowserProcesses[profileId]
-	if shouldDetectExternalBrowserRuntime(profile) {
-		userDataDir := a.browserMgr.ResolveUserDataDir(profile)
-		if detection, ok := detectBrowserRuntimeByUserDataDir(userDataDir); ok && detection.DebugReady {
-			a.markProfileRunningLocked(profileId, profile, nil, detection.PID, detection.DebugPort, true, "")
-			log.Warn("打开地址前发现同一用户数据目录浏览器已运行，已同步实例状态",
-				logger.F("profile_id", profileId),
-				logger.F("user_data_dir", userDataDir),
-				logger.F("pid", detection.PID),
-				logger.F("debug_port", detection.DebugPort),
-			)
-		}
-	}
 	if !profile.Running {
 		state := browser.NormalizeProfileRuntimeState(profile)
 		a.browserMgr.Mutex.Unlock()
 		return false, fmt.Errorf("打开地址失败：实例当前状态为 %s，请等待运行就绪或重新启动实例。", state)
 	}
-	if !isBrowserProfileLive(profile, trackedCmd) {
+	snapshot := copyBrowserProfileSnapshot(profile)
+	a.browserMgr.Mutex.Unlock()
+	if !isBrowserProfileLive(snapshot, trackedCmd) {
+		a.browserMgr.Mutex.Lock()
+		if a.browserMgr.Profiles[profileId] != profile || profile.LastStartAt != snapshot.LastStartAt || !profile.Running || profile.Pid != snapshot.Pid || profile.DebugPort != snapshot.DebugPort || a.browserProcessMonitors[profileId] != nil {
+			a.browserMgr.Mutex.Unlock()
+			return false, fmt.Errorf("实例状态变化或暂时无法连接，请稍后重试")
+		}
 		staleDebugPort := profile.DebugPort
 		stalePID := profile.Pid
 		a.markProfileStoppedLocked(profileId, profile)
-		profile.LastError = "打开地址失败：检测到实例运行状态已失效，请先重新启动实例。"
+		const message = "打开地址失败：检测到实例运行状态已失效，请先重新启动实例。"
+		profile.LastError = message
 		a.browserMgr.Mutex.Unlock()
 
 		log.Warn("检测到实例运行状态已失效，取消复用打开地址",
@@ -86,11 +98,9 @@ func (a *App) BrowserInstanceOpenUrl(profileId string, targetUrl string) (bool, 
 			logger.F("pid", stalePID),
 		)
 		a.emitRuntimeEvent("browser:instance:stopped", profileId)
-		return false, fmt.Errorf("%s", profile.LastError)
+		return false, fmt.Errorf("%s", message)
 	}
 
-	snapshot := copyBrowserProfileSnapshot(profile)
-	a.browserMgr.Mutex.Unlock()
 	fingerprintExpectedArgs := a.fingerprintCheckExpectedArgsFromProfile(snapshot)
 	normalizedTargetURL = a.resolveFingerprintCheckStartURLForExpectedArgsAndProfile(snapshot.ProfileId, fingerprintExpectedArgs, snapshot, normalizedTargetURL)
 	if err := ValidateBrowserStartURL(normalizedTargetURL); err != nil {

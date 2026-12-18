@@ -153,6 +153,7 @@ func (a *App) fingerprintCheckRuntimeProfileSnapshot(profileId string, detector 
 	if debugPortReady == nil {
 		debugPortReady = browserDebugPortReady
 	}
+	a.recoverExternalRuntime(profileId, detector)
 
 	a.browserMgr.Mutex.Lock()
 
@@ -160,19 +161,6 @@ func (a *App) fingerprintCheckRuntimeProfileSnapshot(profileId string, detector 
 	if profile == nil {
 		a.browserMgr.Mutex.Unlock()
 		return nil, fmt.Errorf("实例不存在: %s", profileId)
-	}
-	a.ensureProfileLaunchCode(profile)
-	if shouldDetectExternalBrowserRuntime(profile) {
-		userDataDir := a.browserMgr.ResolveUserDataDir(profile)
-		if detection, ok := detector(userDataDir); ok && detection.DebugReady {
-			a.markProfileRunningLocked(profileId, profile, nil, detection.PID, detection.DebugPort, true, "")
-			logger.New("Browser").Warn("指纹自测前发现同一用户数据目录浏览器已运行，已同步实例状态",
-				logger.F("profile_id", profileId),
-				logger.F("user_data_dir", userDataDir),
-				logger.F("pid", detection.PID),
-				logger.F("debug_port", detection.DebugPort),
-			)
-		}
 	}
 	probeDebugPort := 0
 	if browser.NormalizeProfileRuntimeState(profile) == browser.RuntimeRunning && profile.Running && !profile.DebugReady && profile.DebugPort > 0 {

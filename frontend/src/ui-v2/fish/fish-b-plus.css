@@ -31,14 +31,21 @@
 .bp-brand-orb {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
-  background: var(--orb);
-  color: #1d1d1f;
+  border-radius: 10px;
+  background: transparent;
+  overflow: hidden;
   display: grid;
   place-items: center;
   margin-bottom: 6px;
   box-shadow: var(--shadow-card);
   transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bp-brand-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
 }
 
 .bp-brand-orb:hover {

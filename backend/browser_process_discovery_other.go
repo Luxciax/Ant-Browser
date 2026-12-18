@@ -26,3 +26,5 @@ func terminateBrowserUserDataProcessOS(pid int, timeout time.Duration) error {
 	}
 	return fmt.Errorf("process termination fallback does not wait for pid %d", pid)
 }
+
+func ownsBrowserDebugPort(pid, port int) bool { return false }

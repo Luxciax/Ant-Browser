@@ -79,13 +79,29 @@ func (a *App) resolveBrowserStartProfile(input browserStartInput) (*BrowserProfi
 		log.Error("实例不存在", logger.F("profile_id", input.ProfileID), logger.F("reason", err.Error()))
 		return nil, false, err
 	}
-	a.ensureProfileLaunchCode(profile)
+	// The caller holds the per-profile lifecycle lock. Release the shared
+	// manager lock for storage, process discovery and CDP calls.
+	snapshot := copyBrowserProfileSnapshot(profile)
+	cmd := a.browserMgr.BrowserProcesses[input.ProfileID]
+	a.browserMgr.Mutex.Unlock()
+	code := a.ensureProfileLaunchCode(snapshot)
+	live := isBrowserProfileLive(snapshot, cmd)
+	a.browserMgr.Mutex.Lock()
+	if a.browserMgr.Profiles[input.ProfileID] != profile || profile.LastStartAt != snapshot.LastStartAt {
+		return nil, false, fmt.Errorf("实例已变化，请重新启动")
+	}
+	if profile.LaunchCode == "" {
+		profile.LaunchCode = code
+	}
 
 	if !profile.Running {
 		return profile, false, nil
 	}
 
-	if !isBrowserProfileLive(profile, a.browserMgr.BrowserProcesses[input.ProfileID]) {
+	if !live && a.browserProcessMonitors[input.ProfileID] != nil {
+		return profile, true, fmt.Errorf("实例进程状态确认中，请稍后重试")
+	}
+	if !live {
 		log.Info("检测到实例运行状态已失效，准备重新启动",
 			logger.F("profile_id", input.ProfileID),
 			logger.F("pid", profile.Pid),
@@ -103,9 +119,15 @@ func (a *App) resolveBrowserStartProfile(input browserStartInput) (*BrowserProfi
 		return profile, true, nil
 	}
 
-	fingerprintExpectedArgs := a.fingerprintCheckExpectedArgsForRunningProfile(profile, input.ExtraLaunchArgs)
-	resolvedStartURLs := a.resolveFingerprintCheckStartURLsForExpectedArgsAndProfile(profile.ProfileId, fingerprintExpectedArgs, profile, input.StartURLs)
-	if err := a.openBrowserTabForRunningProfile(profile, input.ExtraLaunchArgs, resolvedStartURLs); err != nil {
+	a.browserMgr.Mutex.Unlock()
+	fingerprintExpectedArgs := a.fingerprintCheckExpectedArgsForRunningProfile(snapshot, input.ExtraLaunchArgs)
+	resolvedStartURLs := a.resolveFingerprintCheckStartURLsForExpectedArgsAndProfile(snapshot.ProfileId, fingerprintExpectedArgs, snapshot, input.StartURLs)
+	err := a.openBrowserTabForRunningProfile(snapshot, input.ExtraLaunchArgs, resolvedStartURLs)
+	a.browserMgr.Mutex.Lock()
+	if a.browserMgr.Profiles[input.ProfileID] != profile || !profile.Running || profile.LastStartAt != snapshot.LastStartAt {
+		return nil, false, fmt.Errorf("实例已退出或发生变化")
+	}
+	if err != nil {
 		startErr := fmt.Errorf("实例已在运行，但新标签打开失败：%w", err)
 		log.Error("运行中实例新标签打开失败",
 			logger.F("profile_id", input.ProfileID),
@@ -447,6 +469,7 @@ func buildBrowserLaunchArgs(userDataDir string, debugPort int, effectiveProxy st
 		fmt.Sprintf("--user-data-dir=%s", userDataDir),
 		fmt.Sprintf("--remote-debugging-port=%d", debugPort),
 		"--disable-session-crashed-bubble",
+		"--disable-background-mode",
 	}
 	if restoreLastSession {
 		args = append(args, "--restore-last-session")

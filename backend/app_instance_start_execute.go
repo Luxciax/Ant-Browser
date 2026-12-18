@@ -87,6 +87,9 @@ func (a *App) startBrowserProfileWithPlan(ctx context.Context, input browserStar
 		})
 		stableDebugPort, readyErr := waitBrowserDebugPortStableContext(ctx, plan.assignedDebugPort, plan.userDataDir, plan.startReadyTimeout, plan.startStableWindow, monitor)
 		if readyErr == nil {
+			if ownsBrowserDebugPort(cmd.Process.Pid, stableDebugPort) && !monitor.HasExited() {
+				monitor.ownedDebugPort = stableDebugPort
+			}
 			a.browserMgr.Mutex.Lock()
 			a.markProfileRunningLocked(input.ProfileID, profile, cmd, cmd.Process.Pid, stableDebugPort, true, "")
 			if plan.extensionWarning != "" {

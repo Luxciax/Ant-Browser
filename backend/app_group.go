@@ -33,14 +33,16 @@ func (a *App) ListGroups() []BrowserGroupWithCount {
 	}
 
 	// 统计每个分组的实例数量
-	profiles, _ := a.browserMgr.ProfileDAO.List()
+	a.browserMgr.InitData()
+	a.browserMgr.Mutex.Lock()
 	countMap := make(map[string]int)
-	for _, p := range profiles {
-		if p.GroupId != "" {
+	for _, p := range a.browserMgr.Profiles {
+		if p != nil && p.GroupId != "" {
 			countMap[p.GroupId]++
 		}
 	}
 
+	a.browserMgr.Mutex.Unlock()
 	result := make([]BrowserGroupWithCount, 0, len(groups))
 	for _, g := range groups {
 		result = append(result, BrowserGroupWithCount{

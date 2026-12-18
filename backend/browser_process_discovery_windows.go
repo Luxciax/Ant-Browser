@@ -16,6 +16,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 func findBrowserUserDataProcessesOS(userDataDir string) ([]browserUserDataProcess, error) {
@@ -32,7 +35,7 @@ func findBrowserUserDataProcessesOS(userDataDir string) ([]browserUserDataProces
 $ErrorActionPreference = 'Stop'
 $target = [System.IO.Path]::GetFullPath($UserDataDir).TrimEnd('\')
 $items = @()
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine -match '--user-data-dir=' } | ForEach-Object {
+Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%--user-data-dir=%'" | Where-Object { $_.CommandLine -and $_.CommandLine -match '--user-data-dir=' } | ForEach-Object {
   $cmd = [string]$_.CommandLine
   $match = [regex]::Match($cmd, '--user-data-dir=(?:"([^"]+)"|([^\s]+))')
   if (-not $match.Success) { return }
@@ -49,7 +52,7 @@ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLin
 $items | ConvertTo-Json -Compress
 `
 
-	output, err := runPowerShellJSON(psScript, "-UserDataDir", fullUserDataDir)
+	output, err := runPowerShellJSONWithTimeout(3*time.Second, psScript, "-UserDataDir", fullUserDataDir)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +123,7 @@ func findBrowserProcessByPID(pid int) ([]browserUserDataProcess, error) {
 	}
 	psScript := `param([int]$PidValue)
 $ErrorActionPreference = 'SilentlyContinue'
-$p = Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $PidValue } | Select-Object -First 1
+$p = Get-CimInstance Win32_Process -Filter "ProcessId = $PidValue"
 if ($null -eq $p) { exit 0 }
 $cmd = [string]$p.CommandLine
 $port = 0
@@ -128,7 +131,7 @@ $portMatch = [regex]::Match($cmd, '--remote-debugging-port=(\d+)')
 if ($portMatch.Success) { [void][int]::TryParse($portMatch.Groups[1].Value, [ref]$port) }
 [pscustomobject]@{ pid = [int]$p.ProcessId; debugPort = [int]$port; commandLine = $cmd } | ConvertTo-Json -Compress
 `
-	output, err := runPowerShellJSON(psScript, "-PidValue", strconv.Itoa(pid))
+	output, err := runPowerShellJSONWithTimeout(3*time.Second, psScript, "-PidValue", strconv.Itoa(pid))
 	if err != nil {
 		return nil, err
 	}
@@ -192,4 +195,37 @@ func encodePowerShellCommand(command string) string {
 		binary.LittleEndian.PutUint16(data[index*2:], codeUnit)
 	}
 	return base64.StdEncoding.EncodeToString(data)
+}
+
+var getExtendedTCPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetExtendedTcpTable")
+
+// Match the actual IPv4 loopback listener while the launched process is alive.
+// Unknown ownership retains the launcher handoff path.
+func ownsBrowserDebugPort(pid, port int) bool {
+	if pid <= 0 || port <= 0 || port > 65535 || getExtendedTCPTable.Find() != nil {
+		return false
+	}
+	const ownerPIDListener = 3 // TCP_TABLE_OWNER_PID_LISTENER
+	const rowSize = 24         // MIB_TCPROW_OWNER_PID, six DWORDs
+	size := uint32(4096)
+	for attempt := 0; attempt < 3; attempt++ {
+		buf := make([]byte, size)
+		rc, _, _ := getExtendedTCPTable.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0, windows.AF_INET, ownerPIDListener, 0)
+		if rc == uintptr(windows.ERROR_INSUFFICIENT_BUFFER) && size > 4 {
+			continue
+		}
+		if rc != 0 {
+			return false
+		}
+		count := binary.LittleEndian.Uint32(buf)
+		rows := buf[4:]
+		for ; count > 0 && len(rows) >= rowSize; count-- {
+			if binary.BigEndian.Uint32(rows[4:]) == 0x7f000001 && int(binary.BigEndian.Uint16(rows[8:])) == port {
+				return int(binary.LittleEndian.Uint32(rows[20:])) == pid
+			}
+			rows = rows[rowSize:]
+		}
+		break
+	}
+	return false
 }

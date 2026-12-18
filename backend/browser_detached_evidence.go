@@ -90,7 +90,7 @@ func (a *App) publishDebugHealth(profile, run string, port int, ready bool, proo
 func (a *App) monitorDetachedEvidence(profile string, port int, monitor *browserProcessMonitor) {
 	a.browserMgr.Mutex.Lock()
 	p := a.browserMgr.Profiles[profile]
-	if p == nil {
+	if p == nil || !a.browserProcessMonitorIsCurrentLocked(profile, monitor) {
 		a.browserMgr.Mutex.Unlock()
 		return
 	}
@@ -144,7 +144,7 @@ func (a *App) monitorDetachedEvidence(profile string, port int, monitor *browser
 			} else {
 				log.Info("已确认浏览器实际进程退出", args...)
 			}
-			a.closeProfilePageSession(profile)
+			defer a.closeProfilePageSession(profile)
 			if abnormal {
 				a.emitRuntimeEvent("browser:instance:crashed", browserInstanceEventPayload(snapshot, false))
 			} else {

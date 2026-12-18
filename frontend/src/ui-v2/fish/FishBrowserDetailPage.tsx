@@ -106,16 +106,31 @@ export function FishBrowserDetailPage() {
     if (!id) return
     const runtime = (window as Window & { runtime?: { EventsOn?: (event: string, callback: (payload: unknown) => void) => (() => void) | void } }).runtime
     if (!runtime?.EventsOn) return
-    const handleRuntimeChange = (payload: unknown) => {
-      const value = payload as { profileId?: string; error?: string } | string
+    const handleRuntimeChange = (eventName: string, payload: unknown) => {
+      const value = payload as { profileId?: string; error?: string; runtimeState?: string } | string
       const profileId = typeof value === 'string' ? value : value?.profileId
       if (profileId !== id) return
       setPendingAction(null)
+      if (eventName === 'browser:instance:stopped' || eventName === 'browser:instance:crashed' || eventName === 'browser:instance:failed') {
+        const nextState = typeof value === 'object' && value?.runtimeState
+          ? value.runtimeState
+          : (eventName === 'browser:instance:failed' ? 'failed' : 'stopped')
+        setProfile((current) => current ? {
+          ...current,
+          runtimeState: nextState,
+          running: false,
+          debugReady: false,
+          pid: 0,
+          debugPort: 0,
+          lastError: typeof value === 'object' && typeof value?.error === 'string' ? value.error : current.lastError,
+        } : current)
+        setTabs([])
+      } else {
+        void loadTabs()
+      }
       void loadProfile()
-      if (typeof value === 'string' || value?.error) setTabs([])
-      else void loadTabs()
     }
-    const offs = ['browser:instance:started', 'browser:instance:updated', 'browser:instance:stopped', 'browser:instance:crashed', 'browser:instance:failed'].map((event) => runtime.EventsOn?.(event, handleRuntimeChange))
+    const offs = ['browser:instance:started', 'browser:instance:updated', 'browser:instance:stopped', 'browser:instance:crashed', 'browser:instance:failed'].map((event) => runtime.EventsOn?.(event, (payload: unknown) => handleRuntimeChange(event, payload)))
     return () => offs.forEach((off) => off?.())
   }, [id])
 
