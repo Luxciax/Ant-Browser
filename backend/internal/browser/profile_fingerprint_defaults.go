@@ -8,6 +8,29 @@ var effectiveRuntimeFingerprintArgs = []string{
 	"--fingerprinting-client-rects-noise",
 }
 
+// A legacy profile has no noise choice of its own. Respect explicit settings
+// when migrating it instead of unconditionally injecting enabled switches.
+func (m *Manager) upgradeProfileFingerprintArgs(args []string) []string {
+	upgraded := upgradeLegacyMinimalFingerprintArgs(args)
+	if len(upgraded) == len(args) || m.Config == nil {
+		return upgraded
+	}
+	for i := len(args); i < len(upgraded); i++ {
+		key := upgraded[i]
+		if !strings.HasPrefix(key, "--fingerprinting-") {
+			continue
+		}
+		for _, raw := range m.Config.Browser.DefaultFingerprintArgs {
+			arg := strings.TrimSpace(raw)
+			name, _, _ := strings.Cut(arg, "=")
+			if strings.EqualFold(name, key) {
+				upgraded[i] = arg
+			}
+		}
+	}
+	return upgraded
+}
+
 func upgradeLegacyMinimalFingerprintArgs(args []string) []string {
 	if !isLegacyMinimalFingerprintArgs(args) {
 		return append([]string{}, args...)

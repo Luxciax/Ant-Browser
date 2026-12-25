@@ -14,6 +14,10 @@ import (
 )
 
 func (a *App) GetBrowserSettings() BrowserSettings {
+	if a.browserMgr != nil {
+		a.browserMgr.Mutex.Lock()
+		defer a.browserMgr.Mutex.Unlock()
+	}
 	return BrowserSettings{
 		UserDataRoot:           a.config.Browser.UserDataRoot,
 		DefaultFingerprintArgs: append([]string{}, a.config.Browser.DefaultFingerprintArgs...),
@@ -23,11 +27,16 @@ func (a *App) GetBrowserSettings() BrowserSettings {
 		RestoreLastSession:     a.config.Browser.RestoreLastSession,
 		StartReadyTimeoutMs:    browserStartReadyTimeoutMillis(a.config),
 		StartStableWindowMs:    browserStartStableWindowMillis(a.config),
+		DiagnosticsMode:        config.NormalizeBrowserDiagnosticsMode(a.config.Browser.DiagnosticsMode),
 		DefaultConnectorType:   config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType),
 	}
 }
 
 func (a *App) SaveBrowserSettings(settings BrowserSettings) error {
+	if a.browserMgr != nil {
+		a.browserMgr.Mutex.Lock()
+		defer a.browserMgr.Mutex.Unlock()
+	}
 	log := logger.New("Browser")
 	previous := a.config.Browser
 	a.config.Browser.UserDataRoot = strings.TrimSpace(settings.UserDataRoot)
@@ -42,6 +51,10 @@ func (a *App) SaveBrowserSettings(settings BrowserSettings) error {
 	a.config.Browser.LightStartEnabled = &lightStartEnabled
 	a.config.Browser.RestoreLastSession = settings.RestoreLastSession
 	a.config.Browser.DefaultConnectorType = config.NormalizeBrowserConnectorType(settings.DefaultConnectorType)
+	if settings.DiagnosticsMode == "" {
+		settings.DiagnosticsMode = previous.DiagnosticsMode
+	}
+	a.config.Browser.DiagnosticsMode = config.NormalizeBrowserDiagnosticsMode(settings.DiagnosticsMode)
 	if settings.StartReadyTimeoutMs > 0 {
 		a.config.Browser.StartReadyTimeoutMs = settings.StartReadyTimeoutMs
 	} else if a.config.Browser.StartReadyTimeoutMs <= 0 {

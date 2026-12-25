@@ -38,7 +38,7 @@ func (m *Manager) loadProfiles() {
 		} else {
 			for _, p := range profiles {
 				p.CoreId = normalizeProfileCoreID(p.CoreId)
-				p.FingerprintArgs = upgradeLegacyMinimalFingerprintArgs(p.FingerprintArgs)
+				p.FingerprintArgs = m.upgradeProfileFingerprintArgs(p.FingerprintArgs)
 				p.RuntimeState = RuntimeStopped
 				p.Running = false
 				p.DebugReady = false
@@ -79,7 +79,7 @@ func (m *Manager) loadProfiles() {
 			UserDataDir:        item.UserDataDir,
 			CoreId:             normalizeProfileCoreID(item.CoreId),
 			RestoreLastSession: NormalizeRestoreLastSessionMode(item.RestoreLastSession),
-			FingerprintArgs:    upgradeLegacyMinimalFingerprintArgs(item.FingerprintArgs),
+			FingerprintArgs:    m.upgradeProfileFingerprintArgs(item.FingerprintArgs),
 			ProxyId:            item.ProxyId,
 			ProxyConfig:        item.ProxyConfig,
 			ProxyBindSourceID:  item.ProxyBindSourceID,

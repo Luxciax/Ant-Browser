@@ -3458,6 +3458,7 @@ export namespace browser {
 	    startReadyTimeoutMs: number;
 	    startStableWindowMs: number;
 	    defaultConnectorType: string;
+	    diagnosticsMode: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -3474,6 +3475,7 @@ export namespace browser {
 	        this.startReadyTimeoutMs = source["startReadyTimeoutMs"];
 	        this.startStableWindowMs = source["startStableWindowMs"];
 	        this.defaultConnectorType = source["defaultConnectorType"];
+	        this.diagnosticsMode = source["diagnosticsMode"];
 	    }
 	}
 	export class Tab {

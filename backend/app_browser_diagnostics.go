@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/diagnostics"
 	"ant-chrome/backend/internal/logger"
 	"context"
@@ -9,10 +10,17 @@ import (
 )
 
 func (a *App) startBrowserDiagnosticsLocked(p *BrowserProfile) {
+	a.stopBrowserDiagnostics(p.ProfileId)
 	if a.ctx == nil || p.DebugPort <= 0 {
 		return
 	}
-	a.stopBrowserDiagnostics(p.ProfileId)
+	mode := config.BrowserDiagnosticsLight
+	if a.config != nil {
+		mode = config.NormalizeBrowserDiagnosticsMode(a.config.Browser.DiagnosticsMode)
+	}
+	if mode == config.BrowserDiagnosticsOff {
+		return
+	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.diagnosticsMu.Lock()
 	if a.browserDiagnostics == nil {
@@ -22,7 +30,7 @@ func (a *App) startBrowserDiagnosticsLocked(p *BrowserProfile) {
 	a.diagnosticsMu.Unlock()
 	id, runID, port := p.ProfileId, p.LastStartAt, p.DebugPort
 	log := logger.New("BrowserDiagnostics")
-	go diagnostics.Observe(ctx, port, func(e diagnostics.Event) {
+	go diagnostics.ObserveWithMode(ctx, port, mode, func(e diagnostics.Event) {
 		fields := []logger.Field{logger.F("profile_id", id), logger.F("run_id", runID), logger.F("event", e.Name)}
 		for key, value := range e.Fields {
 			fields = append(fields, logger.F(key, value))

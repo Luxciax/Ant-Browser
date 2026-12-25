@@ -87,3 +87,57 @@ func TestObserverCancellationClosesConnection(t *testing.T) {
 		t.Fatal("websocket leaked")
 	}
 }
+
+func TestDiagnosticsModeTargetSelection(t *testing.T) {
+	for _, tc := range []struct {
+		mode         Mode
+		page, worker bool
+	}{
+		{ModeOff, false, false}, {ModeLight, true, false}, {ModeFull, true, true}, {"unknown", true, false},
+	} {
+		for kind, want := range map[string]bool{"page": tc.page, "worker": tc.worker, "service_worker": tc.worker, "iframe": false, "shared_worker": false} {
+			if tc.mode.observes(kind) != want {
+				t.Errorf("mode %s, target %s, expected %v", tc.mode, kind, want)
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	ObserveWithMode(ctx, 0, ModeOff, func(e Event) { t.Fatalf("off emitted %s", e.Name) })
+	if ctx.Err() != nil {
+		t.Fatal("off waited for the context")
+	}
+}
+
+func TestTargetCleanupCancelsPendingCommands(t *testing.T) {
+	for _, tc := range []struct{ name, target, session string }{{"destroy", "a", ""}, {"detach", "", "sa"}, {"detach with target", "a", "sa"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			tracker := targetTracker{
+				sessions: map[string]*session{"sa": {TargetID: "a"}, "sb": {TargetID: "b"}},
+				attached: map[string]bool{"a": true, "b": true},
+				commands: map[int]pendingCommand{
+					1: {Method: "Target.attachToTarget", TargetID: "a"},
+					2: {Method: "Network.enable", SessionID: "sa"},
+					3: {Method: "Page.enable", SessionID: "sa", TargetID: "a"},
+					4: {Method: "Inspector.enable", SessionID: "sb", TargetID: "b"},
+					5: {Method: "SystemInfo.getInfo"},
+				},
+			}
+			tracker.remove(tc.target, tc.session)
+			if len(tracker.commands) != 2 || tracker.commands[4].TargetID != "b" || tracker.commands[5].Method != "SystemInfo.getInfo" ||
+				tracker.attached["a"] || !tracker.attached["b"] || len(tracker.sessions) != 1 || tracker.sessions["sb"] == nil {
+				t.Fatalf("cleanup left stale commands or removed unrelated state: %+v", tracker)
+			}
+			if _, ok := tracker.finish(1, true); ok {
+				t.Fatal("late command reply still recognized")
+			}
+		})
+	}
+}
+
+func TestAttachFailureReleasesTarget(t *testing.T) {
+	tracker := targetTracker{attached: map[string]bool{"a": true}, commands: map[int]pendingCommand{1: {Method: "Target.attachToTarget", TargetID: "a"}}}
+	if _, ok := tracker.finish(1, true); !ok || tracker.attached["a"] || len(tracker.commands) != 0 {
+		t.Fatal("failed attach blocks retry")
+	}
+}

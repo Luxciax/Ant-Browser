@@ -493,5 +493,5 @@ func buildBrowserLaunchArgs(userDataDir string, debugPort int, effectiveProxy st
 	args = append(args, fingerprintLaunchArgs...)
 	args = append(args, sanitizedProfileLaunchArgs...)
 	args = append(args, sanitizedExtraLaunchArgs...)
-	return browser.BuildLaunchArgs(args, launchTargets)
+	return browser.BuildLaunchArgs(filterLaunchNoiseArgs(args), launchTargets)
 }

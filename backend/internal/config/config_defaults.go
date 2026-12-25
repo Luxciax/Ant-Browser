@@ -21,6 +21,23 @@ const (
 	BrowserConnectorMihomoStack = BrowserConnectorMihomo
 )
 
+const (
+	BrowserDiagnosticsOff   = "off"
+	BrowserDiagnosticsLight = "light"
+	BrowserDiagnosticsFull  = "full"
+)
+
+func NormalizeBrowserDiagnosticsMode(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case BrowserDiagnosticsOff:
+		return BrowserDiagnosticsOff
+	case BrowserDiagnosticsFull:
+		return BrowserDiagnosticsFull
+	default:
+		return BrowserDiagnosticsLight
+	}
+}
+
 // NormalizeBrowserConnectorType 规范化连接栈配置。
 func NormalizeBrowserConnectorType(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
@@ -136,6 +153,7 @@ func normalizeConfig(config *Config) {
 	if config.Browser.StartStableWindowMs <= 0 {
 		config.Browser.StartStableWindowMs = defaultConfig.Browser.StartStableWindowMs
 	}
+	config.Browser.DiagnosticsMode = NormalizeBrowserDiagnosticsMode(config.Browser.DiagnosticsMode)
 	config.Browser.DefaultConnectorType = NormalizeBrowserConnectorType(config.Browser.DefaultConnectorType)
 	if config.Browser.DefaultBookmarks == nil {
 		config.Browser.DefaultBookmarks = []BrowserBookmark{}
@@ -294,6 +312,7 @@ func DefaultConfig() *Config {
 			StartReadyTimeoutMs:    3000,
 			StartStableWindowMs:    1200,
 			DefaultConnectorType:   BrowserConnectorXray,
+			DiagnosticsMode:        BrowserDiagnosticsLight,
 		},
 		ProxyCheck: ProxyCheckConfig{
 			BridgeStartTimeoutMs: 15000,

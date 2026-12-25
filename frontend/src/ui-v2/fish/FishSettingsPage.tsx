@@ -31,17 +31,62 @@ import {
 } from '../../modules/settings/api'
 import type { AppSettings } from '../../modules/settings/types'
 import type { AutomationRuntimeProgress } from '../../modules/settings/progress'
+import { fetchBrowserSettings, saveBrowserSettings } from '../../modules/browser/api/settings'
+import type { BrowserDiagnosticsMode, BrowserSettings } from '../../modules/browser/types'
 import { FishConfirm, FishSwitch } from './FishFormPrimitives'
 import './fish-modules.css'
 
 type Tab = 'general' | 'automation' | 'backup' | 'advanced'
 type Action = 'none' | 'runtime'
 
+const DIAGNOSTICS_MODE_OPTIONS: { value: BrowserDiagnosticsMode; label: string }[] = [
+  { value: 'light', label: '轻量模式（推荐，仅监控页面）' },
+  { value: 'off', label: '关闭（不建立常驻 CDP 监控）' },
+  { value: 'full', label: '完整模式（监控页面与 Worker）' },
+]
+
+const CANVAS_NOISE_FLAGS = ['--fingerprinting-canvas-image-data-noise', '--fingerprint-canvas-noise']
+const CLIENT_RECTS_NOISE_FLAGS = ['--fingerprinting-client-rects-noise', '--fingerprint-client-rects-noise']
+
+function normalizeDiagnosticsMode(value?: string): BrowserDiagnosticsMode {
+  const normalized = (value || '').trim().toLowerCase()
+  if (normalized === 'off' || normalized === 'full') return normalized
+  return 'light'
+}
+
+function readNoiseFlagEnabled(args: string[] | undefined, flagKeys: string[]): boolean {
+  let state: boolean | null = null
+  for (const raw of args || []) {
+    const trimmed = raw.trim()
+    const eqIndex = trimmed.indexOf('=')
+    const key = (eqIndex >= 0 ? trimmed.slice(0, eqIndex) : trimmed).toLowerCase()
+    if (!flagKeys.includes(key)) continue
+    if (eqIndex < 0) {
+      state = true
+      continue
+    }
+    const val = trimmed.slice(eqIndex + 1).trim().toLowerCase()
+    state = !(val === '0' || val === 'false' || val === 'off' || val === 'no')
+  }
+  return state === true
+}
+
+function updateNoiseFlagArgs(args: string[] | undefined, flagKeys: string[], enabled: boolean): string[] {
+  const filtered = (args || []).filter((raw) => {
+    const trimmed = raw.trim()
+    const eqIndex = trimmed.indexOf('=')
+    const key = (eqIndex >= 0 ? trimmed.slice(0, eqIndex) : trimmed).toLowerCase()
+    return !flagKeys.includes(key)
+  })
+  return [...filtered, enabled ? flagKeys[0] : `${flagKeys[0]}=0`]
+}
+
 export function FishSettingsPage() {
   const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
   const [tab, setTab] = useState<Tab>('general')
   const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [browserSettings, setBrowserSettings] = useState<BrowserSettings | null>(null)
   const [automation, setAutomation] = useState<AutomationState | null>(null)
   const [launch, setLaunch] = useState<LaunchServerSettings | null>(null)
   const [loading, setLoading] = useState(true)
@@ -59,12 +104,17 @@ export function FishSettingsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [nextSettings, nextAutomation, nextLaunch] = await Promise.all([
+      const [nextSettings, nextBrowserSettings, nextAutomation, nextLaunch] = await Promise.all([
         fetchSettings(),
+        fetchBrowserSettings(),
         fetchAutomationState(),
         fetchLaunchServerSettings(),
       ])
       setSettings(nextSettings)
+      setBrowserSettings({
+        ...nextBrowserSettings,
+        diagnosticsMode: normalizeDiagnosticsMode(nextBrowserSettings.diagnosticsMode),
+      })
       setAutomation(nextAutomation)
       setLaunch(nextLaunch)
       setNodePath(nextAutomation.settings.systemNodePath || nextAutomation.status.systemNodePath || '')
@@ -211,6 +261,23 @@ export function FishSettingsPage() {
       result.ok ? toast.success('运行时自检通过') : toast.warning('运行时自检未通过')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '自检失败')
+    }
+  }
+
+  const saveBrowserRuntime = async (next: BrowserSettings, message = '浏览器诊断与指纹默认设置已保存，新启动实例生效') => {
+    setSaving(true)
+    try {
+      const normalized: BrowserSettings = {
+        ...next,
+        diagnosticsMode: normalizeDiagnosticsMode(next.diagnosticsMode),
+      }
+      await saveBrowserSettings(normalized)
+      setBrowserSettings(normalized)
+      toast.success(message)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '浏览器设置保存失败')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -439,20 +506,89 @@ export function FishSettingsPage() {
       ) : null}
 
       {tab === 'advanced' ? (
-        <section className="fish-module-section fish-form-grid">
-          <div className="fish-module-section-head">
-            <div><strong>高级运行参数</strong><span>这些设置主要影响应用自身资源与日志策略。</span></div>
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />保存</button>
-          </div>
-          <div className="fish-form-grid two">
-            <label className="fish-field"><span>最大上传 MB</span><input className="fish-input" type="number" min={1} value={settings.maxUploadSize} onChange={(event) => setSettings({ ...settings, maxUploadSize: Number(event.target.value) || 10 })} /></label>
-            <label className="fish-field"><span>Session Timeout 分钟</span><input className="fish-input" type="number" min={1} value={settings.sessionTimeout} onChange={(event) => setSettings({ ...settings, sessionTimeout: Number(event.target.value) || 30 })} /></label>
-            <label className="fish-field"><span>日志级别</span><select className="fish-select" value={settings.logLevel} onChange={(event) => setSettings({ ...settings, logLevel: event.target.value as AppSettings['logLevel'] })}><option value="debug">debug</option><option value="info">info</option><option value="warn">warn</option><option value="error">error</option></select></label>
-            <label className="fish-field"><span>最大内存 MB</span><input className="fish-input" type="number" min={128} value={settings.maxMemoryMB} onChange={(event) => setSettings({ ...settings, maxMemoryMB: Number(event.target.value) || 1024 })} /></label>
-            <label className="fish-field"><span>GC Percent</span><input className="fish-input" type="number" min={10} value={settings.gcPercent} onChange={(event) => setSettings({ ...settings, gcPercent: Number(event.target.value) || 100 })} /></label>
-          </div>
-          <div className="fish-setting-row"><div><strong>缓存</strong><span>启用应用级缓存。</span></div><FishSwitch checked={settings.cacheEnabled} onChange={(value) => setSettings({ ...settings, cacheEnabled: value })} /></div>
-        </section>
+        <>
+          <section className="fish-module-section fish-form-grid">
+            <div className="fish-module-section-head">
+              <div><strong>浏览器诊断与指纹噪声</strong><span>保存在 config.yaml 中，修改后对新启动的浏览器实例生效，不会中断运行中的实例。</span></div>
+            </div>
+            {browserSettings ? (
+              <>
+                <div className="fish-setting-row">
+                  <div>
+                    <strong>常驻 CDP 诊断模式</strong>
+                    <span>轻量模式仅监控页面目标，避免高频短命 Worker 产生大量 CDP 附加与超时开销。</span>
+                  </div>
+                  <select
+                    className="fish-select"
+                    style={{ width: 260, flexShrink: 0 }}
+                    aria-label="常驻 CDP 诊断模式"
+                    disabled={saving}
+                    value={normalizeDiagnosticsMode(browserSettings.diagnosticsMode)}
+                    onChange={(event) => {
+                      const mode = normalizeDiagnosticsMode(event.target.value)
+                      void saveBrowserRuntime({ ...browserSettings, diagnosticsMode: mode }, 'CDP 诊断模式已保存，新启动实例生效')
+                    }}
+                  >
+                    {DIAGNOSTICS_MODE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="fish-setting-row">
+                  <div>
+                    <strong>全局默认 Canvas 噪声</strong>
+                    <span>控制默认指纹参数中的 Canvas ImageData 噪声；关闭后写入显式禁用，单实例可在指纹编辑页单独覆盖。</span>
+                  </div>
+                  <FishSwitch
+                    checked={readNoiseFlagEnabled(browserSettings.defaultFingerprintArgs, CANVAS_NOISE_FLAGS)}
+                    label="全局默认 Canvas 噪声"
+                    onChange={(checked) => {
+                      if (saving) return
+                      const defaultFingerprintArgs = updateNoiseFlagArgs(browserSettings.defaultFingerprintArgs, CANVAS_NOISE_FLAGS, checked)
+                      void saveBrowserRuntime(
+                        { ...browserSettings, defaultFingerprintArgs },
+                        checked ? '已开启全局默认 Canvas 噪声（新启动实例生效）' : '已关闭全局默认 Canvas 噪声（新启动实例生效）',
+                      )
+                    }}
+                  />
+                </div>
+                <div className="fish-setting-row">
+                  <div>
+                    <strong>全局默认 ClientRects 噪声</strong>
+                    <span>控制默认指纹参数中的 ClientRects 噪声；排查重度页面渲染卡顿时可先关闭对照，单实例可单独覆盖。</span>
+                  </div>
+                  <FishSwitch
+                    checked={readNoiseFlagEnabled(browserSettings.defaultFingerprintArgs, CLIENT_RECTS_NOISE_FLAGS)}
+                    label="全局默认 ClientRects 噪声"
+                    onChange={(checked) => {
+                      if (saving) return
+                      const defaultFingerprintArgs = updateNoiseFlagArgs(browserSettings.defaultFingerprintArgs, CLIENT_RECTS_NOISE_FLAGS, checked)
+                      void saveBrowserRuntime(
+                        { ...browserSettings, defaultFingerprintArgs },
+                        checked ? '已开启全局默认 ClientRects 噪声（新启动实例生效）' : '已关闭全局默认 ClientRects 噪声（新启动实例生效）',
+                      )
+                    }}
+                  />
+                </div>
+              </>
+            ) : null}
+          </section>
+
+          <section className="fish-module-section fish-form-grid">
+            <div className="fish-module-section-head">
+              <div><strong>高级运行参数</strong><span>这些设置主要影响应用自身资源与日志策略。</span></div>
+              <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />保存</button>
+            </div>
+            <div className="fish-form-grid two">
+              <label className="fish-field"><span>最大上传 MB</span><input className="fish-input" type="number" min={1} value={settings.maxUploadSize} onChange={(event) => setSettings({ ...settings, maxUploadSize: Number(event.target.value) || 10 })} /></label>
+              <label className="fish-field"><span>Session Timeout 分钟</span><input className="fish-input" type="number" min={1} value={settings.sessionTimeout} onChange={(event) => setSettings({ ...settings, sessionTimeout: Number(event.target.value) || 30 })} /></label>
+              <label className="fish-field"><span>日志级别</span><select className="fish-select" value={settings.logLevel} onChange={(event) => setSettings({ ...settings, logLevel: event.target.value as AppSettings['logLevel'] })}><option value="debug">debug</option><option value="info">info</option><option value="warn">warn</option><option value="error">error</option></select></label>
+              <label className="fish-field"><span>最大内存 MB</span><input className="fish-input" type="number" min={128} value={settings.maxMemoryMB} onChange={(event) => setSettings({ ...settings, maxMemoryMB: Number(event.target.value) || 1024 })} /></label>
+              <label className="fish-field"><span>GC Percent</span><input className="fish-input" type="number" min={10} value={settings.gcPercent} onChange={(event) => setSettings({ ...settings, gcPercent: Number(event.target.value) || 100 })} /></label>
+            </div>
+            <div className="fish-setting-row"><div><strong>缓存</strong><span>启用应用级缓存。</span></div><FishSwitch checked={settings.cacheEnabled} onChange={(value) => setSettings({ ...settings, cacheEnabled: value })} /></div>
+          </section>
+        </>
       ) : null}
 
       <FishConfirm

@@ -28,3 +28,17 @@ func TestDiagnosticMigrationPreservesCustomLogSettings(t *testing.T) {
 		t.Fatal("custom logging settings changed")
 	}
 }
+
+func TestBrowserDiagnosticsModeDefaultsAndNormalization(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.Browser.DiagnosticsMode != "light" {
+		t.Fatalf("default mode = %q", cfg.Browser.DiagnosticsMode)
+	}
+	for input, want := range map[string]string{"": "light", "unknown": "light", " Light ": "light", " OFF ": "off", "FuLL": "full"} {
+		cfg.Browser.DiagnosticsMode = input
+		normalizeConfig(cfg)
+		if got := cfg.Browser.DiagnosticsMode; got != want || NormalizeBrowserDiagnosticsMode(input) != want {
+			t.Errorf("mode %q normalized to %q, want %q", input, got, want)
+		}
+	}
+}

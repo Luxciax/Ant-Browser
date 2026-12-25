@@ -264,6 +264,8 @@ export interface BrowserTab {
   active: boolean
 }
 
+export type BrowserDiagnosticsMode = 'off' | 'light' | 'full'
+
 export interface BrowserSettings {
   userDataRoot: string
   defaultFingerprintArgs: string[]
@@ -275,6 +277,7 @@ export interface BrowserSettings {
   startStableWindowMs: number
   // xray 表示 Xray + sing-box 组合连接栈；mihomo 表示独立 Mihomo 连接栈。
   defaultConnectorType: 'xray' | 'mihomo' | string
+  diagnosticsMode?: BrowserDiagnosticsMode | string
 }
 
 export interface ProxyCheckTarget {

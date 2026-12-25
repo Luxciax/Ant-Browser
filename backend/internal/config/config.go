@@ -231,6 +231,7 @@ type BrowserConfig struct {
 	CoreRoot               string                 `yaml:"core_root,omitempty"`
 	DefaultCoreId          string                 `yaml:"default_core_id,omitempty"`
 	DefaultConnectorType   string                 `yaml:"default_connector_type,omitempty"`
+	DiagnosticsMode        string                 `yaml:"diagnostics_mode,omitempty"`
 	Environments           []BrowserEnvironment   `yaml:"environments,omitempty"`
 }
 

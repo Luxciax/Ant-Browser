@@ -1,6 +1,10 @@
 package backend
 
-import "testing"
+import (
+	"ant-chrome/backend/internal/browser"
+	"ant-chrome/backend/internal/config"
+	"testing"
+)
 
 func TestBuildBrowserFingerprintLaunchPlanChrome144ConvertsRemovedGPUArgs(t *testing.T) {
 	plan := buildBrowserFingerprintLaunchPlan("profile-a", []string{
@@ -278,6 +282,50 @@ func assertRowsDoNotContainCapability(t *testing.T, rows []BrowserFingerprintCap
 	for _, row := range rows {
 		if row.Capability == capability {
 			t.Fatalf("rows %#v contain capability %q", rows, capability)
+		}
+	}
+}
+
+func TestFingerprintNoiseDisabledThroughLaunch(t *testing.T) {
+	const canvas = "--fingerprinting-canvas-image-data-noise"
+	const rects = "--fingerprinting-client-rects-noise"
+	for _, version := range []string{"", "143", "150"} {
+		for _, tc := range []struct {
+			name                             string
+			defaults, profile, launch, extra []string
+			wantCanvas, wantRects            bool
+		}{
+			{"profile", []string{canvas, rects}, []string{canvas + "=0", rects + "=0"}, nil, nil, false, false},
+			{"defaults", []string{canvas, rects, canvas + "=0", rects + "=0"}, nil, nil, nil, false, false},
+			{"legacy profile", []string{canvas + "=0", rects + "=0"}, []string{"--fingerprint-brand=Chrome", "--fingerprint-platform=windows"}, nil, nil, false, false},
+			{"alias", nil, []string{"--fingerprint-canvas-noise=true", canvas + "=0", rects}, nil, nil, false, true},
+			{"launch override", []string{canvas, rects}, nil, []string{rects + "=0"}, nil, true, false},
+			{"extra override", []string{canvas, rects}, nil, nil, []string{canvas + "=0"}, false, true},
+			{"explicit enable", []string{canvas + "=0", rects + "=0"}, []string{canvas, rects}, nil, nil, true, true},
+		} {
+			t.Run(version+"/"+tc.name, func(t *testing.T) {
+				cfg := config.DefaultConfig()
+				cfg.Browser.DefaultFingerprintArgs = tc.defaults
+				cfg.Browser.Profiles = []config.BrowserProfileConfig{{ProfileId: "p", FingerprintArgs: tc.profile, LaunchArgs: tc.launch}}
+				mgr := browser.NewManager(cfg, t.TempDir())
+				mgr.InitData()
+				profile := mgr.Profiles["p"]
+				mgr.ApplyDefaults(profile)
+				plan := fingerprintChromiumKernelAdapter{}.launchPlan("p", profile.FingerprintArgs, version)
+				args := buildBrowserLaunchArgs("profile", 0, "", nil, plan.launchArgs, profile.LaunchArgs, tc.extra, nil, false)
+				for key, enabled := range map[string]bool{canvas: tc.wantCanvas, rects: tc.wantRects} {
+					if enabled {
+						assertArgsContain(t, args, key)
+					} else {
+						assertArgsDoNotContainKey(t, args, key)
+						if len(tc.launch) == 0 && len(tc.extra) == 0 {
+							assertArgsDoNotContainKey(t, plan.launchArgs, key)
+						}
+					}
+				}
+				assertArgsDoNotContainKey(t, args, "--fingerprint-canvas-noise")
+				assertArgsDoNotContainKey(t, args, "--fingerprint-client-rects-noise")
+			})
 		}
 	}
 }

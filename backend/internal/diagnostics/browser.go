@@ -7,14 +7,27 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/gorilla/websocket"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gorilla/websocket"
 )
+
+type Mode string
+
+const (
+	ModeOff   = "off"
+	ModeLight = "light"
+	ModeFull  = "full"
+)
+
+func (mode Mode) observes(kind string) bool {
+	return (mode != ModeOff && kind == "page") || (mode == ModeFull && (kind == "worker" || kind == "service_worker"))
+}
 
 type Event struct {
 	Level  string
@@ -23,17 +36,19 @@ type Event struct {
 }
 
 type message struct {
-	ID        int             `json:"id"`
-	Method    string          `json:"method"`
-	SessionID string          `json:"sessionId"`
-	Params    json.RawMessage `json:"params"`
-	Result    json.RawMessage `json:"result"`
-	Error     json.RawMessage `json:"error"`
+	receivedAt time.Time
+	ID         int             `json:"id"`
+	Method     string          `json:"method"`
+	SessionID  string          `json:"sessionId"`
+	Params     json.RawMessage `json:"params"`
+	Result     json.RawMessage `json:"result"`
+	Error      json.RawMessage `json:"error"`
 }
 
 type request struct {
 	Domain, Kind    string
 	Started         time.Time
+	CDPStarted      *float64
 	Reported        bool
 	HeadersReceived bool
 }
@@ -41,15 +56,52 @@ type session struct {
 	TargetID        string
 	Requests        map[string]request
 	TargetType      string
+	MainFrameID     string
 	Lifecycle       string
 	Crashed         bool
 	RequestsOmitted int
 }
 
 type pendingCommand struct {
-	Method, SessionID string
-	Sent              time.Time
+	Method, SessionID, TargetID string
+	Sent                        time.Time
 }
+
+type targetTracker struct {
+	sessions map[string]*session
+	attached map[string]bool
+	commands map[int]pendingCommand
+}
+
+// The attach command has no session yet. A detach may only carry a session ID.
+func (t *targetTracker) remove(targetID, sessionID string) {
+	if s := t.sessions[sessionID]; s != nil && sessionID != "" {
+		targetID = s.TargetID
+	}
+	delete(t.attached, targetID)
+	for id, cmd := range t.commands {
+		if (targetID != "" && cmd.TargetID == targetID) || (sessionID != "" && cmd.SessionID == sessionID) {
+			delete(t.commands, id)
+		} else if s := t.sessions[cmd.SessionID]; s != nil && targetID != "" && s.TargetID == targetID {
+			delete(t.commands, id)
+		}
+	}
+	for id, s := range t.sessions {
+		if (targetID != "" && s.TargetID == targetID) || (sessionID != "" && id == sessionID) {
+			delete(t.sessions, id)
+		}
+	}
+}
+
+func (t *targetTracker) finish(id int, failed bool) (pendingCommand, bool) {
+	cmd, ok := t.commands[id]
+	delete(t.commands, id)
+	if failed && cmd.Method == "Target.attachToTarget" {
+		delete(t.attached, cmd.TargetID)
+	}
+	return cmd, ok
+}
+
 type debuggerStageError struct {
 	Stage string
 	Err   error
@@ -61,6 +113,14 @@ func (e *debuggerStageError) Unwrap() error { return e.Err }
 // Observe reconnects without mutating the browser. Cancellation closes the
 // websocket immediately even if the renderer/network service has hung.
 func Observe(ctx context.Context, port int, emit func(Event)) {
+	ObserveWithMode(ctx, port, ModeLight, emit)
+}
+
+// ObserveWithMode only attaches to workers in full mode.
+func ObserveWithMode(ctx context.Context, port int, mode string, emit func(Event)) {
+	if mode == ModeOff {
+		return
+	}
 	failures := 0
 	last := map[string]time.Time{}
 	repeated := map[string]int{}
@@ -90,7 +150,7 @@ func Observe(ctx context.Context, port int, emit func(Event)) {
 		}
 	}()
 	for ctx.Err() == nil {
-		err := observeConnection(ctx, port, emit)
+		err := observeConnection(ctx, port, Mode(mode), emit)
 		if ctx.Err() != nil {
 			return
 		}
@@ -141,7 +201,7 @@ func safeTransportError(err error) string {
 	return fmt.Sprintf("%T", err)
 }
 
-func observeConnection(ctx context.Context, port int, emit func(Event)) error {
+func observeConnection(ctx context.Context, port int, mode Mode, emit func(Event)) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/json/version", port), nil)
 	if err != nil {
 		return err
@@ -204,28 +264,30 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 			}
 		}
 	}()
-	commands := map[int]pendingCommand{}
+	targets := targetTracker{
+		commands: map[int]pendingCommand{},
+		sessions: map[string]*session{},
+		attached: map[string]bool{},
+	}
 	nextID := 0
-	send := func(method string, params any, sessionID string) error {
+	send := func(method string, params any, sessionID, targetID string) error {
 		nextID++
-		commands[nextID] = pendingCommand{method, sessionID, time.Now()}
+		targets.commands[nextID] = pendingCommand{Method: method, SessionID: sessionID, TargetID: targetID, Sent: time.Now()}
 		if err := conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
 			return err
 		}
 		return conn.WriteJSON(map[string]any{"id": nextID, "method": method, "params": params, "sessionId": sessionID})
 	}
-	if err = send("Target.setDiscoverTargets", map[string]any{"discover": true}, ""); err != nil {
+	if err = send("Target.setDiscoverTargets", map[string]any{"discover": true}, "", ""); err != nil {
 		return err
 	}
 	for _, method := range []string{"SystemInfo.getInfo", "SystemInfo.getProcessInfo"} {
-		if err = send(method, map[string]any{}, ""); err != nil {
+		if err = send(method, map[string]any{}, "", ""); err != nil {
 			return err
 		}
 	}
-	emit(Event{"INFO", "diagnostics.connected", map[string]any{"browser_version": version.Browser, "debug_port": port}})
-	sessions := map[string]*session{}
-	attached := map[string]bool{}
-	incoming := make(chan message, 1)
+	emit(Event{"INFO", "diagnostics.connected", map[string]any{"browser_version": version.Browser, "debug_port": port, "mode": string(mode)}})
+	incoming := make(chan message, 256)
 	readErrors := make(chan error, 1)
 	go func() {
 		for {
@@ -234,6 +296,7 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 				readErrors <- e
 				return
 			}
+			m.receivedAt = time.Now()
 			select {
 			case incoming <- m:
 			case <-closed:
@@ -255,18 +318,18 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 			return &debuggerStageError{"websocket_read", err}
 		case <-ticker.C:
 			if time.Since(processSampleAt) >= 30*time.Second {
-				if err = send("SystemInfo.getProcessInfo", map[string]any{}, ""); err != nil {
+				if err = send("SystemInfo.getProcessInfo", map[string]any{}, "", ""); err != nil {
 					return err
 				}
 				processSampleAt = time.Now()
 			}
-			for id, cmd := range commands {
+			for id, cmd := range targets.commands {
 				if time.Since(cmd.Sent) > 10*time.Second {
-					delete(commands, id)
+					targets.finish(id, true)
 					emit(Event{"WARN", "diagnostics.command_timeout", map[string]any{"command_id": id, "method": cmd.Method, "session_id": cmd.SessionID, "duration_ms": time.Since(cmd.Sent).Milliseconds()}})
 				}
 			}
-			for _, s := range sessions {
+			for _, s := range targets.sessions {
 				for id, r := range s.Requests {
 					if !r.Reported && !r.HeadersReceived && time.Since(r.Started) > 30*time.Second && r.Kind != "EventSource" && r.Kind != "WebSocket" && r.Kind != "Media" {
 						emit(Event{"WARN", "network.pending", map[string]any{"target_id": s.TargetID, "domain": r.Domain, "resource_type": r.Kind, "duration_ms": time.Since(r.Started).Milliseconds(), "note": "尚未收到响应头；不能据此认定断网"}})
@@ -279,9 +342,12 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 		case m = <-incoming:
 		}
 		if m.ID != 0 {
-			cmd := commands[m.ID]
-			delete(commands, m.ID)
-			if len(m.Error) > 0 && string(m.Error) != "null" {
+			failed := len(m.Error) > 0 && string(m.Error) != "null"
+			cmd, ok := targets.finish(m.ID, failed)
+			if !ok {
+				continue
+			}
+			if failed {
 				var failure struct {
 					Code *int `json:"code"`
 				}
@@ -290,7 +356,7 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 			} else if cmd.Method == "SystemInfo.getInfo" || cmd.Method == "SystemInfo.getProcessInfo" {
 				emitSystemEvidence(cmd.Method, m.Result, emit)
 			} else if cmd.Method == "Network.enable" {
-				s := sessions[cmd.SessionID]
+				s := targets.sessions[cmd.SessionID]
 				if s != nil {
 					emit(Event{"INFO", "diagnostics.network_ready", map[string]any{"target_id": s.TargetID}})
 				}
@@ -308,13 +374,13 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 			if json.Unmarshal(m.Params, &p) != nil {
 				continue
 			}
-			if (p.Info.Type == "page" || p.Info.Type == "worker" || p.Info.Type == "service_worker") && !attached[p.Info.ID] {
-				if len(attached) >= 128 {
+			if p.Info.ID != "" && mode.observes(p.Info.Type) && !targets.attached[p.Info.ID] {
+				if len(targets.attached) >= 128 {
 					emit(Event{"WARN", "diagnostics.target_limit", map[string]any{"limit": 128, "target_type": p.Info.Type}})
 					continue
 				}
-				attached[p.Info.ID] = true
-				if err = send("Target.attachToTarget", map[string]any{"targetId": p.Info.ID, "flatten": true}, ""); err != nil {
+				targets.attached[p.Info.ID] = true
+				if err = send("Target.attachToTarget", map[string]any{"targetId": p.Info.ID, "flatten": true}, "", p.Info.ID); err != nil {
 					return err
 				}
 			}
@@ -329,40 +395,38 @@ func observeConnection(ctx context.Context, port int, emit func(Event)) error {
 			if json.Unmarshal(m.Params, &p) != nil {
 				continue
 			}
-			sessions[p.SessionID] = &session{TargetID: p.Info.ID, Requests: map[string]request{}, TargetType: p.Info.Type, Lifecycle: "attached"}
+			if !mode.observes(p.Info.Type) || !targets.attached[p.Info.ID] || p.SessionID == "" {
+				continue
+			}
+			targets.sessions[p.SessionID] = &session{TargetID: p.Info.ID, Requests: map[string]request{}, TargetType: p.Info.Type, Lifecycle: "attached"}
 			emit(Event{"INFO", "target.attached", map[string]any{"target_id": p.Info.ID, "target_type": p.Info.Type, "session_id": p.SessionID}})
 			// No request/response bodies are retained or requested.
-			if err = send("Network.enable", map[string]any{"maxPostDataSize": 0, "maxResourceBufferSize": 0, "maxTotalBufferSize": 0}, p.SessionID); err != nil {
+			if err = send("Network.enable", map[string]any{"maxPostDataSize": 0, "maxResourceBufferSize": 0, "maxTotalBufferSize": 0}, p.SessionID, p.Info.ID); err != nil {
 				return err
 			}
 			if p.Info.Type == "page" {
-				if err = send("Page.enable", map[string]any{}, p.SessionID); err != nil {
+				if err = send("Page.enable", map[string]any{}, p.SessionID, p.Info.ID); err != nil {
 					return err
 				}
 			}
-			if err = send("Inspector.enable", map[string]any{}, p.SessionID); err != nil {
+			if err = send("Inspector.enable", map[string]any{}, p.SessionID, p.Info.ID); err != nil {
 				return err
 			}
-		case "Target.targetDestroyed":
+		case "Target.targetDestroyed", "Target.detachedFromTarget":
 			var p struct {
-				ID string `json:"targetId"`
-			}
-			_ = json.Unmarshal(m.Params, &p)
-			emit(Event{"INFO", "target.destroyed", map[string]any{"target_id": p.ID}})
-			delete(attached, p.ID)
-			for id, s := range sessions {
-				if s.TargetID == p.ID {
-					delete(sessions, id)
-				}
-			}
-		case "Target.detachedFromTarget":
-			var p struct {
+				TargetID  string `json:"targetId"`
 				SessionID string `json:"sessionId"`
 			}
-			_ = json.Unmarshal(m.Params, &p)
-			delete(sessions, p.SessionID)
+			if json.Unmarshal(m.Params, &p) != nil {
+				continue
+			}
+			tracked := targets.attached[p.TargetID]
+			targets.remove(p.TargetID, p.SessionID)
+			if tracked && m.Method == "Target.targetDestroyed" {
+				emit(Event{"INFO", "target.destroyed", map[string]any{"target_id": p.TargetID}})
+			}
 		default:
-			handleEvent(m, sessions, emit, time.Now())
+			handleEvent(m, targets.sessions, emit, m.receivedAt)
 		}
 	}
 }
@@ -375,7 +439,7 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 			Status    string `json:"status"`
 			ErrorCode *int   `json:"errorCode"`
 		}
-		if err := json.Unmarshal(m.Params, &p); err != nil {
+		if len(m.Params) != 0 && json.Unmarshal(m.Params, &p) != nil {
 			emit(Event{"WARN", "diagnostics.invalid_event", map[string]any{"source_event": m.Method}})
 			return
 		}
@@ -398,12 +462,24 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		if p.Status != "" {
 			status = p.Status
 		}
+		verified := m.Method == "Target.targetCrashed" || p.Status != "" || p.ErrorCode != nil
 		kind := "unknown"
 		if s != nil {
-			s.Crashed = true
+			if verified {
+				s.Crashed = true
+			}
 			kind = s.TargetType
 		}
-		emit(Event{"ERROR", "renderer.crashed", map[string]any{"target_id": p.TargetID, "target_type": kind, "session_id": m.SessionID, "source_event": m.Method, "status": status, "error_code": code, "error_code_present": p.ErrorCode != nil, "cause": "unknown", "observed_at": now.Format(time.RFC3339Nano)}})
+		fields := map[string]any{
+			"target_id": p.TargetID, "target_type": kind, "session_id": m.SessionID,
+			"source_event": m.Method, "status": status, "error_code": code, "error_code_present": p.ErrorCode != nil,
+			"verified_crash": verified, "cause": "unknown", "observed_at": now.Format(time.RFC3339Nano),
+		}
+		if verified {
+			emit(Event{"ERROR", "renderer.crashed", fields})
+		} else {
+			emit(Event{"WARN", "renderer.inspector_crashed", fields})
+		}
 		return
 	}
 	if s == nil {
@@ -415,14 +491,23 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		if m.Method == "Page.frameNavigated" {
 			var v struct {
 				Frame struct {
-					URL string `json:"url"`
+					ID       string `json:"id"`
+					ParentID string `json:"parentId"`
+					URL      string `json:"url"`
 				} `json:"frame"`
 			}
 			if json.Unmarshal(m.Params, &v) == nil {
 				fields["domain"] = Domain(v.Frame.URL)
+				if v.Frame.ParentID == "" && v.Frame.ID != "" {
+					s.MainFrameID = v.Frame.ID
+				}
 			}
 		}
-		if s.Crashed && m.Method == "Page.frameStoppedLoading" {
+		var stopped struct {
+			FrameID string `json:"frameId"`
+		}
+		if s.Crashed && m.Method == "Page.frameStoppedLoading" && (len(m.Params) == 0 || json.Unmarshal(m.Params, &stopped) == nil) &&
+			(stopped.FrameID == "" || s.MainFrameID == "" || stopped.FrameID == s.MainFrameID) {
 			s.Crashed = false
 			emit(Event{"INFO", "renderer.target_resumed", fields})
 		} else {
@@ -431,11 +516,12 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		return
 	}
 	var p struct {
-		RequestID     string `json:"requestId"`
-		Type          string `json:"type"`
-		ErrorText     string `json:"errorText"`
-		Canceled      bool   `json:"canceled"`
-		BlockedReason string `json:"blockedReason"`
+		Timestamp     *float64 `json:"timestamp"`
+		RequestID     string   `json:"requestId"`
+		Type          string   `json:"type"`
+		ErrorText     string   `json:"errorText"`
+		Canceled      bool     `json:"canceled"`
+		BlockedReason string   `json:"blockedReason"`
 		Request       struct {
 			URL string `json:"url"`
 		} `json:"request"`
@@ -461,7 +547,7 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		domain := Domain(p.Request.URL)
 		_, known := s.Requests[key]
 		if domain != "" && (known || len(s.Requests) < 512) {
-			s.Requests[key] = request{Domain: domain, Kind: p.Type, Started: now}
+			s.Requests[key] = request{Domain: domain, Kind: p.Type, Started: now, CDPStarted: p.Timestamp}
 		} else if domain != "" {
 			s.RequestsOmitted++
 			if s.RequestsOmitted == 1 || s.RequestsOmitted%512 == 0 {
@@ -478,16 +564,20 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		if known || len(s.Requests) < 512 {
 			s.Requests[key] = r
 		}
-		duration := int64(0)
-		if !r.Started.IsZero() {
-			duration = now.Sub(r.Started).Milliseconds()
-		}
-		if p.Response.Status >= 400 || duration >= 3000 {
+		timing := measureRequest(r, now, p.Timestamp)
+		if p.Response.Status >= 400 || timing.local >= 3000 {
 			domain := Domain(p.Response.URL)
 			if domain == "" {
 				domain = r.Domain
 			}
-			emit(Event{"WARN", "network.response", map[string]any{"target_id": s.TargetID, "domain": domain, "resource_type": p.Type, "http_status": p.Response.Status, "duration_ms": duration, "protocol": p.Response.Protocol, "request_id": p.RequestID, "cache": p.Response.FromDiskCache, "connection_reused": p.Response.ConnectionReused, "timing": networkTimingEvidence(p.Response.Timing), "tls_protocol": p.Response.SecurityDetails.Protocol, "tls_cipher": p.Response.SecurityDetails.Cipher}})
+			fields := map[string]any{
+				"target_id": s.TargetID, "domain": domain, "resource_type": p.Type, "http_status": p.Response.Status,
+				"protocol": p.Response.Protocol, "request_id": p.RequestID, "cache": p.Response.FromDiskCache,
+				"connection_reused": p.Response.ConnectionReused, "timing": networkTimingEvidence(p.Response.Timing),
+				"tls_protocol": p.Response.SecurityDetails.Protocol, "tls_cipher": p.Response.SecurityDetails.Cipher,
+			}
+			timing.addTo(fields)
+			emit(Event{"WARN", "network.response", fields})
 		}
 	case "Network.loadingFinished":
 		delete(s.Requests, key)
@@ -504,11 +594,14 @@ func handleEvent(m message, sessions map[string]*session, emit func(Event), now 
 		if strings.HasPrefix(p.ErrorText, "net::ERR_") {
 			code = strings.Fields(p.ErrorText)[0]
 		}
-		duration := int64(0)
-		if !r.Started.IsZero() {
-			duration = now.Sub(r.Started).Milliseconds()
+		fields := map[string]any{
+			"target_id": s.TargetID, "domain": r.Domain, "resource_type": p.Type, "net_error": code,
+			"canceled": p.Canceled, "blocked_reason": p.BlockedReason, "request_id": p.RequestID,
+			"source_event": m.Method, "last_page_event": s.Lifecycle,
+			"request_start_observed": !r.Started.IsZero(), "failure_scope": "request",
 		}
-		emit(Event{level, "network.failed", map[string]any{"target_id": s.TargetID, "domain": r.Domain, "resource_type": p.Type, "net_error": code, "canceled": p.Canceled, "blocked_reason": p.BlockedReason, "duration_ms": duration, "request_id": p.RequestID, "source_event": m.Method, "last_page_event": s.Lifecycle, "request_start_observed": !r.Started.IsZero(), "failure_scope": "request"}})
+		measureRequest(r, now, p.Timestamp).addTo(fields)
+		emit(Event{level, "network.failed", fields})
 	}
 }
 

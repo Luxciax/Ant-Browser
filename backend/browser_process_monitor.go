@@ -11,11 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
-	browserStderrTailMaxLines = 200
-	browserStderrTailMaxBytes = 64 * 1024
+	browserStderrQueueSize       = 512
+	browserStderrCriticalReserve = 32
+	browserStderrTailMaxLines    = 200
+	browserStderrTailMaxBytes    = 64 * 1024
 )
 
 type browserProcessExitResult struct {
@@ -31,6 +34,7 @@ type browserProcessMonitor struct {
 	stderrTail   *tailTextBuffer
 	stderrInit   chan struct{}
 	stderrDone   chan struct{}
+	stderrGrace  sync.Once
 	waitDone     chan struct{}
 
 	mu             sync.Mutex
@@ -96,7 +100,15 @@ func (m *browserProcessMonitor) HasExited() bool {
 
 func (m *browserProcessMonitor) Result() browserProcessExitResult {
 	<-m.waitDone
-
+	// A detached browser can inherit the pipe. Its EOF must never gate launcher exit.
+	m.stderrGrace.Do(func() {
+		if m.stderrDone != nil {
+			select {
+			case <-m.stderrDone:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	})
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	result := m.result
@@ -140,24 +152,97 @@ func (m *browserProcessMonitor) captureStderr() {
 	}
 	defer m.stderr.Close()
 
-	scanner := bufio.NewScanner(m.stderr)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	lines := make(chan string, browserStderrQueueSize)
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		for line := range lines {
+			m.recordStderr(line)
+		}
+	}()
+
+	reader := bufio.NewReaderSize(m.stderr, 64*1024)
 	close(m.stderrInit)
-	for scanner.Scan() {
-		line := scanner.Text()
-		m.stderrTail.Append(logger.RedactDiagnosticText(line))
-		if strings.Contains(line, "ERROR:") || strings.Contains(line, "FATAL:") || strings.Contains(line, "crash") {
-			m.mu.Lock()
-			id, run := m.profileID, m.runID
-			m.mu.Unlock()
-			logger.New("Chromium").Warn("内核 stderr 异常", logger.F("profile_id", id), logger.F("run_id", run), logger.F("pid", m.cmd.Process.Pid), logger.F("event", "kernel.stderr"), logger.F("stderr", logger.RedactDiagnosticText(line)))
+	dropped := 0
+	var readErr error
+	for {
+		line, err := readBrowserStderrLine(reader)
+		if err == bufio.ErrTooLong {
+			dropped++
+			continue
+		}
+		if err != nil {
+			readErr = err
+			break
 		}
 		if port, ok := parseBrowserDebugPortFromStderrLine(line); ok {
 			m.SetDebugPort(port)
 		}
+		// Reserve space for crash evidence. Even a flood of critical lines must
+		// not block the pipe, so retain the newest evidence on total saturation.
+		if len(lines) >= cap(lines)-browserStderrCriticalReserve && !criticalBrowserStderr(line) {
+			dropped++
+			continue
+		}
+		select {
+		case lines <- line:
+		default:
+			select {
+			case <-lines:
+				dropped++
+			default:
+			}
+			// This goroutine is the sole producer and has just freed a slot.
+			lines <- line
+		}
 	}
-	if err := scanner.Err(); err != nil && !shouldIgnoreBrowserStderrReadError(err) {
-		m.stderrTail.Append(fmt.Sprintf("[stderr read error] %v", err))
+	close(lines)
+	<-drained
+	if dropped > 0 {
+		m.stderrTail.Append(fmt.Sprintf("[stderr dropped %d lines]", dropped))
+		logger.New("Chromium").Warn("内核 stderr 丢弃行汇总", logger.F("event", "kernel.stderr_dropped"), logger.F("pid", m.initialPID()), logger.F("dropped", dropped))
+	}
+	if readErr != nil && !shouldIgnoreBrowserStderrReadError(readErr) {
+		m.stderrTail.Append(logger.RedactDiagnosticText(fmt.Sprintf("[stderr read error] %v", readErr)))
+	}
+}
+
+// Discard an oversized line as a unit. Scanner would stop draining the pipe,
+// and redacting fragments separately could expose split credentials.
+func readBrowserStderrLine(reader *bufio.Reader) (string, error) {
+	const maxLine = 1024 * 1024
+	line, more, err := reader.ReadLine()
+	if !more {
+		return string(line), err
+	}
+	buf := append([]byte(nil), line...)
+	for more {
+		line, more, err = reader.ReadLine()
+		if err != nil && err != io.EOF {
+			return "", err
+		}
+		if len(buf) <= maxLine {
+			buf = append(buf, line...)
+		}
+	}
+	if len(buf) > maxLine {
+		return "", bufio.ErrTooLong
+	}
+	return string(buf), nil
+}
+
+func criticalBrowserStderr(line string) bool {
+	return strings.Contains(line, "FATAL") || strings.Contains(line, "crash") || strings.Contains(line, "Crash") || strings.Contains(line, "CRASH")
+}
+
+func (m *browserProcessMonitor) recordStderr(line string) {
+	redacted := logger.RedactDiagnosticText(line)
+	m.stderrTail.Append(redacted)
+	if strings.Contains(line, "ERROR:") || criticalBrowserStderr(line) {
+		m.mu.Lock()
+		id, run := m.profileID, m.runID
+		m.mu.Unlock()
+		logger.New("Chromium").Warn("内核 stderr 异常", logger.F("profile_id", id), logger.F("run_id", run), logger.F("pid", m.initialPID()), logger.F("event", "kernel.stderr"), logger.F("stderr", redacted))
 	}
 }
 
@@ -187,10 +272,7 @@ func (m *browserProcessMonitor) waitForExit() {
 	err := m.cmd.Wait()
 
 	m.mu.Lock()
-	m.result = browserProcessExitResult{
-		Err:        err,
-		StderrTail: m.stderrTail.String(),
-	}
+	m.result = browserProcessExitResult{Err: err}
 	if m.cmd.ProcessState != nil {
 		code := m.cmd.ProcessState.ExitCode()
 		m.result.ExitCode = &code

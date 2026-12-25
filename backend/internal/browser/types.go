@@ -124,6 +124,7 @@ type Settings struct {
 	StartReadyTimeoutMs    int      `json:"startReadyTimeoutMs"`
 	StartStableWindowMs    int      `json:"startStableWindowMs"`
 	DefaultConnectorType   string   `json:"defaultConnectorType"`
+	DiagnosticsMode        string   `json:"diagnosticsMode"`
 }
 
 // CoreInput 内核配置输入

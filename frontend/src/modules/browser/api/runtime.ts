@@ -53,6 +53,7 @@ export function createDefaultBrowserSettings(): BrowserSettings {
     startReadyTimeoutMs: 3000,
     startStableWindowMs: 1200,
     defaultConnectorType: 'xray',
+    diagnosticsMode: 'light',
   }
 }
 

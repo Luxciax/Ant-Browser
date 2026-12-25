@@ -111,6 +111,21 @@ func latestFingerprintNoiseArgIndexes(args []string) map[string]int {
 	return indexes
 }
 
+// Other launch argument groups can contain the same switches as the fingerprint
+// plan. Resolve aliases and explicit opt-outs before appending navigation URLs.
+func filterLaunchNoiseArgs(args []string) []string {
+	latest := latestFingerprintNoiseArgIndexes(args)
+	out := args[:0]
+	for i, arg := range args {
+		if key, _, ok := fingerprintNoiseRuntimeArgForKey(browserFingerprintArgKey(arg)); ok &&
+			(latest[key] != i || !browserFingerprintArgEnabled(arg)) {
+			continue
+		}
+		out = append(out, arg)
+	}
+	return out
+}
+
 var fingerprintChrome144RemovedArgLabels = map[string]string{
 	"--fingerprint-gpu-vendor":   "GPU Vendor",
 	"--fingerprint-gpu-renderer": "GPU Renderer",
@@ -243,14 +258,25 @@ func buildBrowserFingerprintLaunchPlanForHost(profileId string, rawArgs []string
 			plan.launchArgs = append(plan.launchArgs, arg)
 			continue
 		}
-		if chrome144Plus {
-			if runtimeArg, label, ok := fingerprintNoiseRuntimeArgForKey(key); ok && latestNoiseArgIndexes[runtimeArg] != index {
+		if runtimeArg, label, ok := fingerprintNoiseRuntimeArgForKey(key); ok {
+			if latestNoiseArgIndexes[runtimeArg] != index {
 				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
 					Capability: label,
 					Status:     "overridden",
 					InputArg:   arg,
 					Action:     "被后续配置覆盖",
 					Note:       "同一噪声能力存在后续参数，本项不进入运行参数",
+				})
+				continue
+			}
+			// Chromium checks switch presence, so even a value of zero can enable noise.
+			if !browserFingerprintArgEnabled(arg) {
+				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
+					Capability: label,
+					Status:     "disabled",
+					InputArg:   arg,
+					Action:     "运行时移除",
+					Note:       "噪声参数显式关闭，启动时移除对应开关",
 				})
 				continue
 			}
@@ -306,7 +332,7 @@ func buildBrowserFingerprintLaunchPlanForHost(profileId string, rawArgs []string
 		}
 
 		if converted, ok := fingerprintChrome144ConvertedArgLabels[key]; ok {
-			if chrome144Plus && browserFingerprintArgEnabled(arg) {
+			if chrome144Plus {
 				plan.launchArgs = append(plan.launchArgs, converted.runtimeArg)
 				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
 					Capability: converted.label,
@@ -315,16 +341,6 @@ func buildBrowserFingerprintLaunchPlanForHost(profileId string, rawArgs []string
 					RuntimeArg: converted.runtimeArg,
 					Action:     "转换",
 					Note:       "Chrome 144+ 实测使用该噪声开关，运行时转换旧面板参数",
-				})
-				continue
-			}
-			if chrome144Plus {
-				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
-					Capability: converted.label,
-					Status:     "disabled",
-					InputArg:   arg,
-					Action:     "运行时移除",
-					Note:       "旧面板参数显式关闭，当前适配矩阵不把关闭值作为运行参数传递",
 				})
 				continue
 			}
@@ -388,16 +404,6 @@ func buildBrowserFingerprintLaunchPlanForHost(profileId string, rawArgs []string
 		}
 
 		if label, ok := fingerprintStableArgLabels[key]; ok {
-			if noiseLabel, isNoiseArg := fingerprintEffectiveNoiseArgLabels[key]; chrome144Plus && isNoiseArg && !browserFingerprintArgEnabled(arg) {
-				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
-					Capability: noiseLabel,
-					Status:     "disabled",
-					InputArg:   arg,
-					Action:     "运行时移除",
-					Note:       "新版噪声参数显式关闭，当前适配矩阵不把关闭值作为运行参数传递",
-				})
-				continue
-			}
 			plan.launchArgs = append(plan.launchArgs, arg)
 			if key != "--fingerprint" && key != "--accept-lang" {
 				plan.rows = append(plan.rows, BrowserFingerprintCapabilityRow{
