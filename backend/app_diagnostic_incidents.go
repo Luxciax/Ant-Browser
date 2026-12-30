@@ -3,6 +3,7 @@ package backend
 import (
 	"ant-chrome/backend/internal/fsutil"
 	"ant-chrome/backend/internal/logger"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -52,12 +53,13 @@ func (a *App) recordDiagnosticIncident(profile, run, event string, fields map[st
 	var incident *diagnosticIncident
 	for i := len(a.incidentOrder) - 1; i >= 0; i-- {
 		candidate := a.incidents[a.incidentOrder[i]]
-		if candidate.ProfileID == profile && candidate.RunID == run && now.Sub(candidate.Started) < 30*time.Second {
+		if candidate.Status == "collecting" && candidate.ProfileID == profile && candidate.RunID == run && now.Sub(candidate.Started) < 30*time.Second {
 			incident = candidate
 			break
 		}
 	}
-	if incident == nil {
+	fresh := incident == nil
+	if fresh {
 		id := fmt.Sprintf("incident-%s-%d", now.UTC().Format("20060102T150405.000000000"), len(a.incidentOrder))
 		incident = &diagnosticIncident{ID: id, ProfileID: profile, RunID: run, Event: event, Started: now, Status: "collecting", Coverage: map[string]string{"cause": "unknown: a symptom alone does not establish the root cause", "os": "pending", "kernel_output": "pending"}, Snapshot: map[string]interface{}{}, SystemEvidence: map[string]interface{}{}}
 		a.incidents[id] = incident
@@ -81,20 +83,47 @@ func (a *App) recordDiagnosticIncident(profile, run, event string, fields map[st
 		incident.FactsOmitted++
 	}
 	id := incident.ID
-	fresh := len(incident.Facts) == 1
+	if a.incidentClosing {
+		a.incidentMu.Unlock()
+		a.refreshAndPersistIncident(id, "application shutdown")
+		return id
+	}
+	if a.incidentCtx == nil {
+		parent := a.ctx
+		if parent == nil {
+			parent = context.Background()
+		}
+		a.incidentCtx, a.incidentCancel = context.WithCancel(parent)
+	}
+	ctx := a.incidentCtx
+	a.incidentWorkers.Add(1)
 	a.incidentMu.Unlock()
 	if fresh {
 		logger.New("Diagnostics").Error("故障证据已登记", logger.F("event", "incident.opened"), logger.F("incident_id", id), logger.F("profile_id", profile), logger.F("run_id", run), logger.F("source_event", event))
 	}
-	if fresh {
-		go a.collectDiagnosticIncident(id)
-	} else {
-		go a.refreshAndPersistIncident(id, false)
-	}
+	go func() {
+		defer a.incidentWorkers.Done()
+		if fresh {
+			a.collectDiagnosticIncident(ctx, id)
+		} else {
+			a.refreshAndPersistIncident(id, "")
+		}
+	}()
 	return id
 }
 
-func (a *App) collectDiagnosticIncident(id string) {
+// Wails can invoke shutdown before the runtime context is canceled.
+func (a *App) stopIncidentCollection() {
+	a.incidentMu.Lock()
+	a.incidentClosing = true
+	if a.incidentCancel != nil {
+		a.incidentCancel()
+	}
+	a.incidentMu.Unlock()
+	a.incidentWorkers.Wait()
+}
+
+func (a *App) collectDiagnosticIncident(ctx context.Context, id string) {
 	a.incidentMu.Lock()
 	source := a.incidents[id]
 	if source == nil {
@@ -104,7 +133,7 @@ func (a *App) collectDiagnosticIncident(id string) {
 	profile, run, started := source.ProfileID, source.RunID, source.Started
 	facts := append([]map[string]interface{}{}, source.Facts...)
 	a.incidentMu.Unlock()
-	a.refreshAndPersistIncident(id, false)
+	a.refreshAndPersistIncident(id, "")
 	snapshot := map[string]interface{}{"profile_id": profile, "run_id": run}
 	corePath := ""
 	if a.browserMgr != nil {
@@ -171,22 +200,19 @@ func (a *App) collectDiagnosticIncident(id string) {
 		current.Coverage["kernel_output"] = "managed stderr only; inheritance after launcher handoff is not guaranteed; see diagnostics.kernel_coverage"
 	}
 	a.incidentMu.Unlock()
-	a.refreshAndPersistIncident(id, false)
+	a.refreshAndPersistIncident(id, "")
 	// The initial file survives an Ant crash; follow-up adds recovery/stop context.
 	timer := time.NewTimer(30 * time.Second)
 	defer timer.Stop()
-	if a.ctx != nil {
-		select {
-		case <-timer.C:
-		case <-a.ctx.Done():
-		}
-	} else {
-		<-timer.C
+	select {
+	case <-timer.C:
+		a.refreshAndPersistIncident(id, "complete")
+	case <-ctx.Done():
+		a.refreshAndPersistIncident(id, ctx.Err().Error())
 	}
-	a.refreshAndPersistIncident(id, true)
 }
 
-func (a *App) refreshAndPersistIncident(id string, complete bool) {
+func (a *App) refreshAndPersistIncident(id string, finish string) {
 	a.incidentPersistMu.Lock()
 	defer a.incidentPersistMu.Unlock()
 	a.incidentMu.Lock()
@@ -219,8 +245,13 @@ func (a *App) refreshAndPersistIncident(id string, complete bool) {
 		incident.Omitted = dropped
 	}
 	incident.Updated = time.Now()
-	if complete {
-		incident.Status = "complete"
+	if incident.Status == "collecting" && finish != "" {
+		if finish == "complete" {
+			incident.Status = "complete"
+		} else {
+			incident.Status = "interrupted"
+			incident.Coverage["collection"] = "follow-up interrupted: " + finish + "; initial evidence retained"
+		}
 	}
 	incident.Coverage["timeline"] = fmt.Sprintf("bounded per-run history; %d events omitted; timeline <= 1MB, facts <= 512KB", incident.Omitted)
 	safe, err := safeIncident(incident)
@@ -312,6 +343,12 @@ func (a *App) loadSavedIncidentsLocked() {
 					v.Coverage = map[string]string{}
 				}
 				v.Coverage["collection"] = "previous session ended before follow-up; initial evidence retained"
+				// Only validated records absent from the live map reach this branch.
+				if data, err := json.MarshalIndent(v, "", "  "); err != nil {
+					v.Coverage["persistence"] = err.Error()
+				} else if err = fsutil.AtomicWriteFile(path, data, 0600); err != nil {
+					v.Coverage["persistence"] = err.Error()
+				}
 			}
 			a.incidents[v.ID] = &v
 			a.incidentOrder = append(a.incidentOrder, v.ID)
@@ -339,7 +376,7 @@ func (a *App) incidentReport(id string) (map[string]interface{}, error) {
 	if p == nil {
 		return nil, fmt.Errorf("故障记录不存在")
 	}
-	a.refreshAndPersistIncident(id, false)
+	a.refreshAndPersistIncident(id, "")
 	a.incidentMu.Lock()
 	defer a.incidentMu.Unlock()
 	safe, err := safeIncident(a.incidents[id])

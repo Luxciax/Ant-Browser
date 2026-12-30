@@ -19,6 +19,8 @@ import type { BrowserCore, BrowserCoreExtended, BrowserCoreInput, BrowserCoreVal
 import {
   BrowserCoreDownload,
   deleteBrowserCore,
+  detectBrowserCoreBackend,
+  detectBrowserCorePathBackend,
   fetchBrowserCores,
   fetchBrowserProxies,
   fetchBrowserSettings,
@@ -75,6 +77,8 @@ export function FishCoreManagementPage() {
   const [editingCore, setEditingCore] = useState<BrowserCore | null>(null)
   const [editForm, setEditForm] = useState<CoreEditForm>({ coreName: '', corePath: '' })
   const [savingCore, setSavingCore] = useState(false)
+  const [detectingEditBackend, setDetectingEditBackend] = useState(false)
+  const [detectingCoreId, setDetectingCoreId] = useState<string | null>(null)
   const [pathValidating, setPathValidating] = useState(false)
   const [pathValidation, setPathValidation] = useState<BrowserCoreValidateResult | null>(null)
 
@@ -119,7 +123,6 @@ export function FishCoreManagementPage() {
         window.setTimeout(() => { setDownloadOpen(false); setDownloadProgress(null); void loadData() }, 1500)
       } else if (data.phase === 'error') {
         toast.error(data.message)
-        setDownloadProgress(null)
       }
     }) || (() => {})
     const offImport = runtime?.EventsOn?.('core-import:progress', (data: CoreDownloadProgress) => {
@@ -231,6 +234,36 @@ export function FishCoreManagementPage() {
   const openPath = async (path: string) => {
     try { const opened = await openCorePath(path); if (!opened) toast.warning('当前环境不支持打开目录') }
     catch (error) { toast.error(error instanceof Error ? error.message : '打开目录失败') }
+  }
+
+  const handleDetectCoreBackend = async (row: CoreDisplayInfo) => {
+    setDetectingCoreId(row.coreId)
+    try {
+      const result = await detectBrowserCoreBackend(row.coreId)
+      await loadData()
+      toast.success(result.message || `已识别所属：${result.fingerprintBackend || 'generic-chromium'}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '自动检测内核所属失败')
+    } finally {
+      setDetectingCoreId(null)
+    }
+  }
+
+  const handleDetectEditBackend = async () => {
+    const corePath = editForm.corePath.trim()
+    if (!corePath) { toast.error('请先填写内核路径'); return }
+    setDetectingEditBackend(true)
+    try {
+      const result = await detectBrowserCorePathBackend(corePath)
+      if (result.fingerprintBackend) {
+        setEditForm((current) => ({ ...current, fingerprintBackend: result.fingerprintBackend }))
+      }
+      toast.success(result.message || `已识别所属：${result.fingerprintBackend || 'generic-chromium'}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '自动检测内核所属失败')
+    } finally {
+      setDetectingEditBackend(false)
+    }
   }
 
   const loadRecommendation = async (provider: 'clearcote' | 'fingerprint-chromium' = 'fingerprint-chromium') => {
@@ -415,7 +448,15 @@ export function FishCoreManagementPage() {
                       <DotsThree size={17} weight="bold" />
                     </button>
                     {rowMenuId === row.coreId ? (
-                      <div className="bp-popover" style={{ minWidth: 156 }}>
+                      <div className="bp-popover" style={{ minWidth: 168 }}>
+                        <button
+                          className="bp-popover-btn"
+                          type="button"
+                          disabled={detectingCoreId === row.coreId}
+                          onClick={() => { void handleDetectCoreBackend(row); setRowMenuId(null) }}
+                        >
+                          <Scan size={14} weight="duotone" />{detectingCoreId === row.coreId ? '检测中…' : '自动检测所属'}
+                        </button>
                         <button className="bp-popover-btn" type="button" onClick={() => { openRedownload(row); setRowMenuId(null) }}>
                           <DownloadSimple size={14} weight="duotone" />重新下载
                         </button>
@@ -447,8 +488,8 @@ export function FishCoreManagementPage() {
       )}
 
       <FishCoreSettingsModal open={settingsOpen} form={settingsForm} saving={savingSettings} setForm={setSettingsForm} onClose={() => setSettingsOpen(false)} onSave={() => void saveSettings()} />
-      <FishCoreEditModal open={editOpen} editing={Boolean(editingCore)} form={editForm} saving={savingCore} validating={pathValidating} validation={pathValidation} setForm={setEditForm} onClose={() => setEditOpen(false)} onSave={() => void saveCore()} />
-      <FishCoreDownloadModal open={downloadOpen} form={downloadForm} progress={downloadProgress} recommendation={recommendation} recommendationLoading={recommendationLoading} recommendationError={recommendationError} proxies={proxies} setForm={setDownloadForm} setProgress={setDownloadProgress} onRefreshRecommendation={() => void loadRecommendation()} onClose={() => setDownloadOpen(false)} onStart={() => void startDownload()} />
+      <FishCoreEditModal open={editOpen} editing={Boolean(editingCore)} form={editForm} saving={savingCore} validating={pathValidating} validation={pathValidation} detectingBackend={detectingEditBackend} setForm={setEditForm} onDetectBackend={() => void handleDetectEditBackend()} onClose={() => setEditOpen(false)} onSave={() => void saveCore()} />
+      <FishCoreDownloadModal open={downloadOpen} form={downloadForm} progress={downloadProgress} recommendation={recommendation} recommendationLoading={recommendationLoading} recommendationError={recommendationError} proxies={proxies} setForm={setDownloadForm} setProgress={setDownloadProgress} onRefreshRecommendation={(provider) => void loadRecommendation(provider)} onOpenPath={(path) => void openPath(path)} onClose={() => setDownloadOpen(false)} onStart={() => void startDownload()} />
       <FishConfirm open={Boolean(deleteCore)} title="删除 Chrome 内核" content={`确定删除“${deleteCore?.coreName || ''}”吗？此操作不可恢复。`} confirmText="删除" danger busy={deleteBusy} onClose={() => setDeleteCore(null)} onConfirm={() => void confirmDelete()} />
     </div>
   )

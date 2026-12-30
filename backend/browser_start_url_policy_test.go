@@ -1,6 +1,11 @@
 package backend
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestValidateBrowserStartURL(t *testing.T) {
 	tests := []struct {
@@ -26,5 +31,28 @@ func TestValidateBrowserStartURL(t *testing.T) {
 		if !test.valid && err == nil {
 			t.Errorf("ValidateBrowserStartURL(%q) returned nil, want rejection", test.url)
 		}
+	}
+}
+
+func TestManagedFingerprintStartURL(t *testing.T) {
+	a := NewApp(t.TempDir())
+	page := a.resolveAppPath("data/fingerprint-check/p_1/index.html")
+	if err := os.MkdirAll(filepath.Dir(page), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(page, []byte("page"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	valid := fingerprintCheckPageFileURL(page, "p_1", true)
+	if err := a.validateBrowserStartURLs([]string{fingerprintCheckBookmarkURL, valid}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"ant://other", fingerprintCheckBookmarkURL + "/x", strings.Replace(valid, "file:///", "file://server/", 1), strings.Replace(valid, "p_1/", "p_1/../p_1/", 1), strings.Replace(valid, "index.html", "other.html", 1)} {
+		if a.validateBrowserStartURL(bad) == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if NewApp(t.TempDir()).validateBrowserStartURL(valid) == nil {
+		t.Fatal("accepted another app root")
 	}
 }

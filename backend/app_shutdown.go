@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	goruntime "runtime"
 	"strings"
-	"time"
 )
 
 func (a *App) shutdown(ctx context.Context) {
@@ -133,58 +132,42 @@ func (a *App) stopTrackedBrowserProcesses() {
 		return
 	}
 
-	type shutdownTarget struct {
-		cmd       *exec.Cmd
-		debugPort int
-	}
-
+	// Serialize against a manual stop/restart and reuse its evidence and fallback
+	// path for both managed processes and detached browsers.
+	a.maintenanceMu.Lock()
+	defer a.maintenanceMu.Unlock()
 	a.browserMgr.Mutex.Lock()
-	targets := make([]shutdownTarget, 0, len(a.browserMgr.BrowserProcesses))
-	seen := make(map[string]struct{}, len(a.browserMgr.BrowserProcesses))
-	for profileID, cmd := range a.browserMgr.BrowserProcesses {
-		debugPort := 0
-		if profile := a.browserMgr.Profiles[profileID]; profile != nil {
-			debugPort = profile.DebugPort
+	var ids []string
+	var orphans []*exec.Cmd
+	for id, p := range a.browserMgr.Profiles {
+		if p != nil && (p.Running || a.browserMgr.BrowserProcesses[id] != nil) {
+			ids = append(ids, id)
 		}
-		targets = append(targets, shutdownTarget{cmd: cmd, debugPort: debugPort})
-		seen[profileID] = struct{}{}
 	}
-	for profileID, profile := range a.browserMgr.Profiles {
-		if profile == nil || !profile.Running {
-			continue
+	for id, cmd := range a.browserMgr.BrowserProcesses {
+		if a.browserMgr.Profiles[id] == nil && cmd != nil {
+			orphans = append(orphans, cmd)
+			delete(a.browserMgr.BrowserProcesses, id)
+			delete(a.browserProcessMonitors, id)
 		}
-		if _, ok := seen[profileID]; ok {
-			continue
-		}
-		targets = append(targets, shutdownTarget{debugPort: profile.DebugPort})
 	}
 	a.browserMgr.Mutex.Unlock()
-
-	for _, target := range targets {
-		if target.debugPort > 0 && tryCloseBrowserViaCDP(target.debugPort, 5*time.Second) {
-			continue
-		}
-		if target.cmd != nil {
-			_ = a.stopProcessCmd(target.cmd)
-		}
-	}
-
-	a.browserMgr.Mutex.Lock()
-	defer a.browserMgr.Mutex.Unlock()
-
-	for profileID, profile := range a.browserMgr.Profiles {
-		if profile == nil {
-			continue
-		}
-		if profile.Running || a.browserMgr.BrowserProcesses[profileID] != nil {
-			a.markProfileStoppedLocked(profileID, profile)
+	for _, id := range ids {
+		unlock := a.lockProfileRuntimeOperation(id)
+		_, err := a.browserInstanceStopWithRuntimeLock(id, "app_shutdown")
+		unlock()
+		if err != nil {
+			logger.New("Browser").Error("应用退出时实例停止失败", logger.F("profile_id", id), logger.F("stop_intent", "app_shutdown"), logger.F("error", err))
 		}
 	}
-	a.browserMgr.BrowserProcesses = make(map[string]*exec.Cmd)
+	for _, cmd := range orphans {
+		_ = a.stopProcessCmd(cmd)
+	}
 }
 
 func (a *App) finalizeShutdown() {
 	a.finalizeOnce.Do(func() {
+		a.stopIncidentCollection()
 		if a.launchServer != nil {
 			_ = a.launchServer.Stop()
 		}

@@ -318,6 +318,13 @@ export interface BrowserCoreValidateResult {
   message: string
 }
 
+export interface BrowserCoreDetectBackendResult {
+  coreId?: string
+  fingerprintBackend: 'fingerprint-chromium' | 'clearcote' | 'generic-chromium' | ''
+  provider: string
+  message: string
+}
+
 export interface BrowserProxy {
   proxyId: string
   proxyName: string

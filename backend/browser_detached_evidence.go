@@ -2,7 +2,6 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/logger"
-	"fmt"
 	"strings"
 	"time"
 )
@@ -116,40 +115,7 @@ func (a *App) monitorDetachedEvidence(profile string, port int, monitor *browser
 			proof = handle.snapshot()
 		}
 		if proof["state"] == "exited" {
-			a.browserMgr.Mutex.Lock()
-			current := a.browserMgr.Profiles[profile]
-			if current == nil || current.LastStartAt != run || !a.browserProcessMonitorIsCurrentLocked(profile, monitor) {
-				a.browserMgr.Mutex.Unlock()
-				return
-			}
-			expected := current.RuntimeState == "stopping"
-			monitor.mu.Lock()
-			intent, method, kernel := monitor.stopIntent, monitor.stopMethod, monitor.kernelBinary
-			monitor.mu.Unlock()
-			code := fmt.Sprint(proof["exit_code"])
-			abnormal := !expected && code != "0" && code != "<nil>"
-			if abnormal {
-				a.markProfileFailedLocked(profile, current, fmt.Errorf("浏览器进程异常退出：%s", proof["exit_code_hex"]))
-			} else {
-				a.markProfileStoppedLocked(profile, current)
-			}
-			snapshot := copyBrowserProfileSnapshot(current)
-			a.browserMgr.Mutex.Unlock()
-			fields := map[string]interface{}{"kernel_binary": kernel, "process": proof, "expected": expected, "stop_intent": intent, "stop_method": method}
-			log := logger.New("Browser")
-			args := []logger.Field{logger.F("event", "browser.process_exited"), logger.F("critical", true), logger.F("profile_id", profile), logger.F("run_id", run), logger.F("process", proof), logger.F("expected", expected), logger.F("stop_intent", intent), logger.F("stop_method", method)}
-			if abnormal {
-				log.Error("浏览器实际进程异常退出", args...)
-				a.recordDiagnosticIncident(profile, run, "browser.process_exited", fields)
-			} else {
-				log.Info("已确认浏览器实际进程退出", args...)
-			}
-			defer a.closeProfilePageSession(profile)
-			if abnormal {
-				a.emitRuntimeEvent("browser:instance:crashed", browserInstanceEventPayload(snapshot, false))
-			} else {
-				a.emitRuntimeEvent("browser:instance:stopped", profile)
-			}
+			a.finishBrowserExit(profile, run, monitor, proof, detachedExitResult(proof))
 			return
 		}
 		ready := canConnectDebugPort(port, 250*time.Millisecond)
@@ -161,7 +127,7 @@ func (a *App) monitorDetachedEvidence(profile string, port int, monitor *browser
 			}
 		} else {
 			misses++
-			if misses >= 3 && !degraded {
+			if misses >= 3 && !degraded && !a.browserStopPending(profile, monitor) {
 				degraded = true
 				a.publishDebugHealth(profile, run, port, false, proof, monitor)
 				a.recordDiagnosticIncident(profile, run, "browser.debug_disconnected", map[string]interface{}{"debug_port": port, "process": proof})
@@ -190,4 +156,16 @@ func (a *App) monitorDetachedEvidence(profile string, port int, monitor *browser
 			<-timer.C
 		}
 	}
+}
+
+func detachedExitResult(proof map[string]any) browserProcessExitResult {
+	var result browserProcessExitResult
+	if raw, ok := proof["exit_code"].(uint32); ok {
+		code := int(raw)
+		result.ExitCode = &code
+	}
+	if ns, ok := proof["exited_at_ns"].(int64); ok && ns > 0 {
+		result.exitedAt = time.Unix(0, ns)
+	}
+	return result
 }

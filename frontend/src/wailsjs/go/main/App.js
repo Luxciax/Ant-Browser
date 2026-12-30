@@ -374,6 +374,14 @@ export function BrowserCoreDelete(arg1) {
   return window['go']['main']['App']['BrowserCoreDelete'](arg1);
 }
 
+export function BrowserCoreDetectBackend(arg1) {
+  return window['go']['main']['App']['BrowserCoreDetectBackend'](arg1);
+}
+
+export function BrowserCoreDetectPathBackend(arg1) {
+  return window['go']['main']['App']['BrowserCoreDetectPathBackend'](arg1);
+}
+
 export function BrowserCoreDownload(arg1, arg2, arg3) {
   return window['go']['main']['App']['BrowserCoreDownload'](arg1, arg2, arg3);
 }

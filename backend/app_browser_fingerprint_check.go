@@ -417,12 +417,12 @@ func evaluateBrowserFingerprintRuntime(debugPort int) (BrowserFingerprintRuntime
   });
 })()`
 
-	result, err := cdpCall(debugPort, "Runtime.evaluate", map[string]any{
+	result, err := evaluateInCheckTarget(debugPort, map[string]any{
 		"expression":    expression,
 		"returnByValue": true,
 		"awaitPromise":  true,
 		"timeout":       3000,
-	})
+	}, cdpWebSocketReadTimeout)
 	if err != nil {
 		return BrowserFingerprintRuntimeInfo{}, fmt.Errorf("指纹自测失败: %w", err)
 	}

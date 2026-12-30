@@ -2,7 +2,9 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/browser"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -49,9 +51,10 @@ type cdpBrowserVersion struct {
 
 // cdpMessage 是 CDP 协议消息结构
 type cdpMessage struct {
-	Id     int            `json:"id"`
-	Method string         `json:"method,omitempty"`
-	Params map[string]any `json:"params,omitempty"`
+	SessionID string         `json:"sessionId,omitempty"`
+	Id        int            `json:"id"`
+	Method    string         `json:"method,omitempty"`
+	Params    map[string]any `json:"params,omitempty"`
 }
 
 // cdpResponse 是 CDP 协议响应结构
@@ -111,7 +114,7 @@ func cdpDialWebSocket(wsURL string) (*websocket.Conn, error) {
 	return conn, nil
 }
 
-// cdpCall 向指定 debugPort 发送单次 CDP 命令并返回 result 字段
+// cdpCall selects an existing tab for light startup. Never use it for self-checks or cookies.
 func cdpCall(debugPort int, method string, params map[string]any) (map[string]any, error) {
 	// 1. 获取 WebSocket 调试地址
 	body, err := cdpGetEndpointBody(debugPort, "/json")
@@ -146,61 +149,122 @@ func cdpCall(debugPort int, method string, params map[string]any) (map[string]an
 	defer conn.Close()
 	conn.SetReadDeadline(time.Now().Add(cdpWebSocketReadTimeout))
 
-	// 3. 发送 CDP 命令
-	msg := cdpMessage{Id: 1, Method: method, Params: params}
-	if err := conn.WriteJSON(msg); err != nil {
-		return nil, fmt.Errorf("CDP 命令发送失败: %w", err)
-	}
-
-	// 4. 等待响应
-	cdpResp, err := readCDPResponseForID(conn, msg.Id)
-	if err != nil {
-		return nil, fmt.Errorf("CDP 响应读取失败: %w", err)
-	}
-	if cdpResp.Error != nil {
-		return nil, fmt.Errorf("CDP 错误: %s", cdpResp.Error.Message)
-	}
-	return cdpResp.Result, nil
+	conn.SetWriteDeadline(time.Now().Add(cdpWebSocketReadTimeout))
+	return browserCDPRequest(conn, cdpMessage{Id: 1, Method: method, Params: params})
 }
 
-func cdpBrowserCall(debugPort int, method string, params map[string]any) error {
+func browserWebSocketURL(debugPort int) (string, error) {
 	body, err := cdpGetEndpointBody(debugPort, "/json/version")
 	if err != nil {
-		return fmt.Errorf("CDP /json/version 请求失败: %w", err)
+		return "", fmt.Errorf("CDP /json/version 请求失败: %w", err)
 	}
 	var version cdpBrowserVersion
 	if err := json.Unmarshal(body, &version); err != nil {
-		return fmt.Errorf("CDP browser target 解析失败: %w", err)
+		return "", fmt.Errorf("CDP browser target 解析失败: %w", err)
 	}
 	wsURL := strings.TrimSpace(version.WebSocketDebuggerUrl)
 	if wsURL == "" {
-		return fmt.Errorf("未找到浏览器级 WebSocket 调试地址")
+		return "", fmt.Errorf("未找到浏览器级 WebSocket 调试地址")
 	}
+	return wsURL, nil
+}
 
+func browserCDPRequest(conn *websocket.Conn, msg cdpMessage) (map[string]any, error) {
+	if err := conn.WriteJSON(msg); err != nil {
+		return nil, fmt.Errorf("%s 发送失败: %w", msg.Method, err)
+	}
+	reply, err := readCDPResponseForID(conn, msg.Id)
+	if err != nil {
+		if msg.Method == "Browser.close" {
+			return nil, nil // Browser.close may close the socket before replying.
+		}
+		return nil, fmt.Errorf("%s 响应读取失败: %w", msg.Method, err)
+	}
+	if reply.Error != nil {
+		return nil, fmt.Errorf("%s: %s", msg.Method, reply.Error.Message)
+	}
+	return reply.Result, nil
+}
+
+func cdpBrowserCallResult(debugPort int, method string, params map[string]any) (map[string]any, error) {
+	wsURL, err := browserWebSocketURL(debugPort)
+	if err != nil {
+		return nil, err
+	}
 	conn, err := cdpDialWebSocket(wsURL)
 	if err != nil {
-		return fmt.Errorf("浏览器级 WebSocket 连接失败: %w", err)
+		return nil, err
 	}
 	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(cdpWebSocketReadTimeout))
+	deadline := time.Now().Add(cdpWebSocketReadTimeout)
+	conn.SetReadDeadline(deadline)
+	conn.SetWriteDeadline(deadline)
+	return browserCDPRequest(conn, cdpMessage{Id: 1, Method: method, Params: params})
+}
 
-	msg := cdpMessage{Id: 1, Method: method, Params: params}
-	if err := conn.WriteJSON(msg); err != nil {
-		return fmt.Errorf("浏览器级 CDP 命令发送失败: %w", err)
-	}
+func cdpBrowserCall(debugPort int, method string, params map[string]any) error {
+	_, err := cdpBrowserCallResult(debugPort, method, params)
+	return err
+}
 
-	cdpResp, err := readCDPResponseForID(conn, msg.Id)
+// A WebSocket read timeout poisons the connection. Close on a fresh connection
+// to the same browser identity, independent of the evaluation deadline.
+func closeCheckTarget(wsURL, targetID string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	conn, _, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
 	if err != nil {
-		// Browser.close 可能会直接关闭 websocket，视为成功。
-		if strings.EqualFold(method, "Browser.close") {
-			return nil
+		return err
+	}
+	defer conn.Close()
+	deadline, _ := ctx.Deadline()
+	conn.SetReadDeadline(deadline)
+	conn.SetWriteDeadline(deadline)
+	result, err := browserCDPRequest(conn, cdpMessage{Id: 1, Method: "Target.closeTarget", Params: map[string]any{"targetId": targetID}})
+	if err == nil && result["success"] == false {
+		return fmt.Errorf("Target.closeTarget 未成功")
+	}
+	return err
+}
+
+func evaluateInCheckTarget(debugPort int, params map[string]any, timeout time.Duration) (result map[string]any, err error) {
+	wsURL, err := browserWebSocketURL(debugPort)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := cdpDialWebSocket(wsURL)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	deadline := time.Now().Add(cdpWebSocketReadTimeout)
+	conn.SetReadDeadline(deadline)
+	conn.SetWriteDeadline(deadline)
+	created, err := browserCDPRequest(conn, cdpMessage{Id: 1, Method: "Target.createTarget", Params: map[string]any{"url": "about:blank", "background": true}})
+	if err != nil {
+		return nil, err
+	}
+	targetID, _ := created["targetId"].(string)
+	if targetID == "" {
+		return nil, fmt.Errorf("Target.createTarget 未返回 targetId")
+	}
+	defer func() {
+		if closeErr := closeCheckTarget(wsURL, targetID); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("关闭指纹自测页失败: %w", closeErr))
 		}
-		return fmt.Errorf("浏览器级 CDP 响应读取失败: %w", err)
+	}()
+	attached, err := browserCDPRequest(conn, cdpMessage{Id: 2, Method: "Target.attachToTarget", Params: map[string]any{"targetId": targetID, "flatten": true}})
+	if err != nil {
+		return nil, err
 	}
-	if cdpResp.Error != nil {
-		return fmt.Errorf("浏览器级 CDP 错误: %s", cdpResp.Error.Message)
+	session, _ := attached["sessionId"].(string)
+	if session == "" {
+		return nil, fmt.Errorf("Target.attachToTarget 未返回 sessionId")
 	}
-	return nil
+	deadline = time.Now().Add(timeout)
+	conn.SetReadDeadline(deadline)
+	conn.SetWriteDeadline(deadline)
+	return browserCDPRequest(conn, cdpMessage{Id: 3, Method: "Runtime.evaluate", SessionID: session, Params: params})
 }
 
 // getDebugPort 获取运行中实例的调试端口
@@ -227,7 +291,7 @@ func (a *App) BrowserGetCookies(profileId string) ([]CookieInfo, error) {
 		return nil, err
 	}
 
-	result, err := cdpCall(debugPort, "Network.getAllCookies", nil)
+	result, err := cdpBrowserCallResult(debugPort, "Storage.getCookies", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +316,7 @@ func (a *App) BrowserClearCookies(profileId string) error {
 	if err != nil {
 		return err
 	}
-	_, err = cdpCall(debugPort, "Network.clearBrowserCookies", nil)
+	err = cdpBrowserCall(debugPort, "Storage.clearCookies", nil)
 	return err
 }
 

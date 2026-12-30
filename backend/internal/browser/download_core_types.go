@@ -4,9 +4,11 @@ import "context"
 
 // DownloadProgress 进度信息载体
 type DownloadProgress struct {
-	Phase    string `json:"phase"`    // "downloading" 或 "extracting" 或 "done" 或 "error"
-	Progress int    `json:"progress"` // 进度百分比 0-100
-	Message  string `json:"message"`  // 附加详情
+	TargetDir        string `json:"targetDir,omitempty"`
+	SavedArchivePath string `json:"savedArchivePath,omitempty"`
+	Phase            string `json:"phase"`    // "downloading" 或 "extracting" 或 "done" 或 "error"
+	Progress         int    `json:"progress"` // 进度百分比 0-100
+	Message          string `json:"message"`  // 附加详情
 }
 
 type coreDownloadWriter struct {

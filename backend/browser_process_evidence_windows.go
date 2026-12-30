@@ -61,6 +61,10 @@ func (p *processEvidenceHandle) snapshot() map[string]interface{} {
 		out["state"] = "alive"
 	} else if result == uint32(windows.WAIT_OBJECT_0) {
 		out["state"] = "exited"
+		var created, exited, kernel, user windows.Filetime
+		if windows.GetProcessTimes(p.handle, &created, &exited, &kernel, &user) == nil {
+			out["exited_at_ns"] = exited.Nanoseconds()
+		}
 		var code uint32
 		if err := windows.GetExitCodeProcess(p.handle, &code); err != nil {
 			out["error"] = err.Error()

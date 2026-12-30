@@ -48,7 +48,7 @@ func (a *App) startBrowserDiagnosticsLocked(p *BrowserProfile) {
 			activeRun := false
 			a.browserMgr.Mutex.Lock()
 			p := a.browserMgr.Profiles[id]
-			if p != nil && p.Running && p.LastStartAt == runID {
+			if p != nil && p.Running && p.LastStartAt == runID && p.RuntimeState != "stopping" {
 				activeRun = true
 				if e.Name == "diagnostics.connected" {
 					if strings.HasPrefix(p.RuntimeWarning, "diagnostics.disconnected") {

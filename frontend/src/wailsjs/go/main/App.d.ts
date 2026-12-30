@@ -196,6 +196,12 @@ export function BrowserControlTrashRestore(arg1:string):Promise<Record<string, a
 
 export function BrowserCoreDelete(arg1:string):Promise<void>;
 
+export interface CoreDetectBackendResult { coreId?: string; fingerprintBackend: string; provider: string; message: string }
+
+export function BrowserCoreDetectBackend(arg1:string):Promise<CoreDetectBackendResult>;
+
+export function BrowserCoreDetectPathBackend(arg1:string):Promise<CoreDetectBackendResult>;
+
 export function BrowserCoreDownload(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function BrowserCoreExtendedInfo():Promise<Array<browser.CoreExtendedInfo>>;

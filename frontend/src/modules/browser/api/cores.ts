@@ -1,4 +1,4 @@
-import type { BrowserCore, BrowserCoreExtended, BrowserCoreInput, BrowserCoreValidateResult } from '../types'
+import type { BrowserCore, BrowserCoreDetectBackendResult, BrowserCoreExtended, BrowserCoreInput, BrowserCoreValidateResult } from '../types'
 import { getBindings, getMockCores, setMockCores } from './runtime'
 
 export async function fetchBrowserCores(): Promise<BrowserCore[]> {
@@ -106,6 +106,22 @@ export async function openCorePath(corePath: string): Promise<boolean> {
     return true
   }
   return false
+}
+
+export async function detectBrowserCoreBackend(coreId: string): Promise<BrowserCoreDetectBackendResult> {
+  const bindings: any = await getBindings()
+  if (bindings?.BrowserCoreDetectBackend) {
+    return await bindings.BrowserCoreDetectBackend(coreId)
+  }
+  return { coreId, fingerprintBackend: 'generic-chromium', provider: 'unknown', message: '当前环境不支持内核探测（模拟）' }
+}
+
+export async function detectBrowserCorePathBackend(corePath: string): Promise<BrowserCoreDetectBackendResult> {
+  const bindings: any = await getBindings()
+  if (bindings?.BrowserCoreDetectPathBackend) {
+    return await bindings.BrowserCoreDetectPathBackend(corePath)
+  }
+  return { fingerprintBackend: 'generic-chromium', provider: 'unknown', message: '当前环境不支持内核探测（模拟）' }
 }
 
 export async function importFingerprintProfile(): Promise<{filePath: string} | null> {

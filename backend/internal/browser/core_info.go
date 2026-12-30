@@ -18,6 +18,10 @@ func (m *Manager) GetChromeVersion(corePath string) string {
 	if manifest, ok := ReadCoreFingerprintManifest(baseDir); ok && manifest.ChromiumVersion != "" {
 		return manifest.ChromiumVersion
 	}
+	return readCoreVersion(baseDir)
+}
+
+func readCoreVersion(baseDir string) string {
 	if info, err := os.Stat(baseDir); err == nil && !info.IsDir() {
 		baseDir = filepath.Dir(baseDir)
 	}

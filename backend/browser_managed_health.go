@@ -38,7 +38,7 @@ func (a *App) observeManagedProcessHealth(profile string, monitor *browserProces
 			}
 		} else {
 			misses++
-			if misses >= 3 && !degraded {
+			if misses >= 3 && !degraded && !a.browserStopPending(profile, monitor) {
 				degraded = true
 				a.publishDebugHealth(profile, run, port, false, proof, monitor)
 				a.recordDiagnosticIncident(profile, run, "browser.debug_disconnected", map[string]interface{}{"debug_port": port, "process": proof, "kernel_binary": monitor.kernelBinary})

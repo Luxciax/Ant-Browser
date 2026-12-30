@@ -56,3 +56,31 @@ func TestCoreProbeFailureCleansTemporaryProfile(t *testing.T) {
 		t.Fatalf("probe leaked temporary profile: %v %v", entries, err)
 	}
 }
+
+func TestCoreProbeClassification(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		first, second coreProbeValues
+		want          config.FingerprintBackend
+	}{
+		{"clearcote", coreProbeValues{DeviceMemory: 4, MaxTouchPoints: 7, HardwareConcurrency: 6}, coreProbeValues{}, config.FingerprintBackendClearcote},
+		{"adryfish", coreProbeValues{HardwareConcurrency: 6}, coreProbeValues{HardwareConcurrency: 12}, config.FingerprintBackendFingerprintChromium},
+		{"six-thread host", coreProbeValues{HardwareConcurrency: 6}, coreProbeValues{HardwareConcurrency: 6}, config.FingerprintBackendGenericChromium},
+		{"stock", coreProbeValues{HardwareConcurrency: 8}, coreProbeValues{}, config.FingerprintBackendGenericChromium},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := classifyCoreProbe(func(cpu int) (coreProbeValues, error) {
+				if cpu == 6 {
+					return tc.first, nil
+				}
+				if cpu != 12 {
+					t.Fatal(cpu)
+				}
+				return tc.second, nil
+			})
+			if err != nil || got.FingerprintBackend != tc.want || got.Provider == "" {
+				t.Fatalf("%+v %v", got, err)
+			}
+		})
+	}
+}

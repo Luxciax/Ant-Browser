@@ -104,7 +104,7 @@ func (a *App) ensureDefaultCores() {
 
 func (a *App) autoDetectCores() {
 	log := logger.New("Browser")
-	cores := a.scanAndRegisterCores()
+	cores := a.scanAndRegisterCores(false)
 	// SQLite 模式下以内核表为准，避免与 config.yaml 历史条目不一致。
 	if a.browserMgr != nil {
 		cores = a.browserMgr.ListCores()
@@ -131,7 +131,7 @@ func (a *App) browserCoreRoot() string {
 	return "chrome"
 }
 
-func (a *App) scanAndRegisterCores() []browser.Core {
+func (a *App) scanAndRegisterCores(refreshLegacy bool) []browser.Core {
 	log := logger.New("Browser")
 	detected := a.scanChromeDir(a.browserCoreRoot())
 	if len(detected) == 0 || a.browserMgr == nil {
@@ -139,26 +139,31 @@ func (a *App) scanAndRegisterCores() []browser.Core {
 	}
 
 	existing := a.browserMgr.ListCores()
-	knownPaths := make(map[string]struct{}, len(existing))
+	knownPaths := make(map[string]browser.Core, len(existing))
 	hasDefault := false
 	for _, core := range existing {
-		knownPaths[normalizeCorePathForCompare(core.CorePath)] = struct{}{}
+		knownPaths[normalizeCorePathForCompare(core.CorePath)] = core
 		if core.IsDefault {
 			hasDefault = true
 		}
 	}
 
 	for _, core := range detected {
-		if _, ok := knownPaths[normalizeCorePathForCompare(core.CorePath)]; ok {
+		if saved, ok := knownPaths[normalizeCorePathForCompare(core.CorePath)]; ok {
+			// Explicit scans can upgrade old scan results without launching cores on every startup.
+			if refreshLegacy && saved.FingerprintBackend == config.FingerprintBackendGenericChromium {
+				manifest, cached := browser.ReadCoreFingerprintManifest(a.browserMgr.ResolveRelativePath(saved.CorePath))
+				if (!cached && saved.CoreId == core.CoreId) || manifest.NeedsBackendProbe() {
+					if _, err := a.BrowserCoreDetectBackend(saved.CoreId); err != nil {
+						log.Warn("更新旧内核探测结果失败", logger.F("coreId", saved.CoreId), logger.F("error", err.Error()))
+					}
+				}
+			}
 			continue
 		}
 		core.IsDefault = !hasDefault
-		core.FingerprintBackend = config.FingerprintBackendGenericChromium
-		if manifest, ok := browser.ReadCoreFingerprintManifest(a.browserMgr.ResolveRelativePath(core.CorePath)); ok {
-			core.FingerprintBackend = manifest.FingerprintBackend
-		}
 		if err := a.browserMgr.SaveCore(browser.CoreInput{
-			FingerprintBackend: core.FingerprintBackend,
+			FingerprintBackend: "auto",
 			CoreId:             core.CoreId,
 			CoreName:           core.CoreName,
 			CorePath:           core.CorePath,
@@ -168,7 +173,7 @@ func (a *App) scanAndRegisterCores() []browser.Core {
 			continue
 		}
 		log.Info("发现新内核，已注册", logger.F("core_id", core.CoreId), logger.F("path", core.CorePath))
-		knownPaths[normalizeCorePathForCompare(core.CorePath)] = struct{}{}
+		knownPaths[normalizeCorePathForCompare(core.CorePath)] = core
 		hasDefault = hasDefault || core.IsDefault
 	}
 	return a.browserMgr.ListCores()

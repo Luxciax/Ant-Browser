@@ -108,6 +108,61 @@ func (a *App) BrowserCoreValidate(corePath string) BrowserCoreValidateResult {
 	return a.browserMgr.ValidateCorePath(corePath)
 }
 
+type CoreDetectBackendResult struct {
+	CoreId             string                    `json:"coreId,omitempty"`
+	FingerprintBackend config.FingerprintBackend `json:"fingerprintBackend"`
+	Provider           string                    `json:"provider"`
+	Message            string                    `json:"message"`
+}
+
+func (a *App) BrowserCoreDetectPathBackend(corePath string) (*CoreDetectBackendResult, error) {
+	if a == nil || a.browserMgr == nil {
+		return nil, fmt.Errorf("browser manager is nil")
+	}
+	manifest, err := a.browserMgr.ForceDetectCoreFingerprintBackend(strings.TrimSpace(corePath))
+	if err != nil {
+		return nil, fmt.Errorf("探测内核失败: %w", err)
+	}
+	return coreDetectionResult("", manifest), nil
+}
+
+func coreDetectionResult(id string, manifest browser.CoreFingerprintManifest) *CoreDetectBackendResult {
+	return &CoreDetectBackendResult{CoreId: id, FingerprintBackend: manifest.FingerprintBackend, Provider: manifest.Provider, Message: fmt.Sprintf("检测到内核类型：%s", manifest.FingerprintBackend)}
+}
+
+func (a *App) BrowserCoreDetectBackend(coreId string) (*CoreDetectBackendResult, error) {
+	if a == nil || a.browserMgr == nil {
+		return nil, fmt.Errorf("browser manager is nil")
+	}
+	// The single-directory scan can assign a literal "default" ID, which
+	// GetCore treats as a profile alias.
+	var core browser.Core
+	for _, candidate := range a.browserMgr.ListCores() {
+		if strings.EqualFold(candidate.CoreId, strings.TrimSpace(coreId)) {
+			core = candidate
+			break
+		}
+	}
+	if core.CoreId == "" {
+		return nil, fmt.Errorf("内核不存在")
+	}
+	manifest, err := a.browserMgr.ForceDetectCoreFingerprintBackend(core.CorePath)
+	if err != nil {
+		return nil, fmt.Errorf("探测内核失败: %w", err)
+	}
+	return a.saveDetectedCoreBackend(core, manifest)
+}
+
+func (a *App) saveDetectedCoreBackend(core browser.Core, manifest browser.CoreFingerprintManifest) (*CoreDetectBackendResult, error) {
+	if err := browser.WriteCoreFingerprintManifest(a.browserMgr.ResolveRelativePath(core.CorePath), manifest); err != nil {
+		return nil, fmt.Errorf("保存内核探测结果失败: %w", err)
+	}
+	if err := a.browserMgr.SaveCore(browser.CoreInput{CoreId: core.CoreId, CoreName: core.CoreName, CorePath: core.CorePath, IsDefault: core.IsDefault, FingerprintBackend: manifest.FingerprintBackend}); err != nil {
+		return nil, fmt.Errorf("已更新 ant-core.json，保存内核配置失败: %w", err)
+	}
+	return coreDetectionResult(core.CoreId, manifest), nil
+}
+
 func (a *App) BrowserCoreExtendedInfo() []BrowserCoreExtendedInfo {
 	if a == nil || a.browserMgr == nil {
 		return []BrowserCoreExtendedInfo{}
@@ -120,7 +175,7 @@ func (a *App) BrowserCoreScan() []BrowserCore {
 	if a == nil || a.browserMgr == nil {
 		return []BrowserCore{}
 	}
-	a.autoDetectCores()
+	a.scanAndRegisterCores(true)
 	return a.browserMgr.ListCores()
 }
 

@@ -32,6 +32,7 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 
 	if supportRange {
 		cr := resp.Header.Get("Content-Range")
+		totalSize = 0
 		if cr != "" {
 			parts := strings.Split(cr, "/")
 			if len(parts) == 2 {
@@ -41,7 +42,7 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 	}
 	resp.Body.Close()
 
-	if totalSize <= 0 || !supportRange {
+	if totalSize < 8 || !supportRange {
 		sendEvent("downloading", 0, "服务器不支持多线程，回退至单流下载...")
 		return doSingleThreadDownload(ctx, client, targetUrl, tempFile, totalSize, sendEvent)
 	}
@@ -72,6 +73,13 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 		go func(part int, start, end int64) {
 			defer wg.Done()
 
+			fail := func(err error) {
+				mu.Lock()
+				defer mu.Unlock()
+				if downloadErr == nil {
+					downloadErr = err
+				}
+			}
 			for retry := 0; retry < 3; retry++ {
 				if ctx.Err() != nil {
 					return
@@ -79,20 +87,29 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetUrl, nil)
 				if err != nil {
-					mu.Lock()
-					if downloadErr == nil {
-						downloadErr = err
-					}
-					mu.Unlock()
+					fail(err)
 					return
 				}
 				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 				pResp, err := client.Do(req)
 				if err != nil {
-					time.Sleep(2 * time.Second)
+					if retry == 2 {
+						fail(err)
+						return
+					}
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(2 * time.Second):
+					}
 					continue
 				}
 
+				if pResp.StatusCode != http.StatusPartialContent || pResp.Header.Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", start, end, totalSize) {
+					pResp.Body.Close()
+					fail(fmt.Errorf("无效下载分片 %d-%d (HTTP %d)", start, end, pResp.StatusCode))
+					return
+				}
 				buf := make([]byte, 256*1024)
 				var written int64
 
@@ -103,7 +120,16 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 					}
 					n, rErr := pResp.Body.Read(buf)
 					if n > 0 {
-						tempFile.WriteAt(buf[:n], start+written)
+						if written+int64(n) > end-start+1 {
+							pResp.Body.Close()
+							fail(fmt.Errorf("下载分片超出预期长度"))
+							return
+						}
+						if _, err := tempFile.WriteAt(buf[:n], start+written); err != nil {
+							pResp.Body.Close()
+							fail(err)
+							return
+						}
 						written += int64(n)
 
 						mu.Lock()
@@ -116,14 +142,13 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 						mu.Unlock()
 					}
 					if rErr == io.EOF {
+						if written != end-start+1 {
+							fail(io.ErrUnexpectedEOF)
+						}
 						break
 					}
 					if rErr != nil {
-						mu.Lock()
-						if downloadErr == nil {
-							downloadErr = rErr
-						}
-						mu.Unlock()
+						fail(rErr)
 						pResp.Body.Close()
 						return
 					}

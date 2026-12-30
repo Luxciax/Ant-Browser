@@ -137,6 +137,9 @@ func (a *App) markProfileStopFailed(profileId string, err error) *BrowserProfile
 	}
 	a.browserMgr.Mutex.Lock()
 	profile := a.browserMgr.Profiles[profileId]
+	if m := a.browserProcessMonitors[profileId]; m != nil {
+		m.stopIntent, m.stopMethod, m.stopRequestedAt = "", "", time.Time{}
+	}
 	if profile != nil {
 		profile.RuntimeState = browser.RuntimeFailed
 		if err != nil {

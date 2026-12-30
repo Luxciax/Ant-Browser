@@ -68,12 +68,12 @@ type App struct {
 	runtimeEvidenceMu             sync.RWMutex
 	profileRuntimeOps             map[string]*sync.Mutex
 	browserProcessMonitors        map[string]*browserProcessMonitor
-	launchReceipts                 map[string]BrowserLaunchReceiptV2
-	kernelBinaryDigestCache        map[string]kernelBinaryDigestCacheEntry
-	runtimeEvidence                map[string]BrowserRuntimeEvidenceV2
-	batchOperations                map[string]BrowserBatchOperation
-	workflowActive                 map[string]bool
-	workflowSchedulerCancel        context.CancelFunc
+	launchReceipts                map[string]BrowserLaunchReceiptV2
+	kernelBinaryDigestCache       map[string]kernelBinaryDigestCacheEntry
+	runtimeEvidence               map[string]BrowserRuntimeEvidenceV2
+	batchOperations               map[string]BrowserBatchOperation
+	workflowActive                map[string]bool
+	workflowSchedulerCancel       context.CancelFunc
 	diagnosticsMu                 sync.Mutex
 	browserDiagnostics            map[string]context.CancelFunc
 	incidentPersistMu             sync.Mutex
@@ -81,6 +81,10 @@ type App struct {
 	incidents                     map[string]*diagnosticIncident
 	incidentOrder                 []string
 	incidentLoaded                bool
+	incidentCtx                   context.Context
+	incidentCancel                context.CancelFunc
+	incidentWorkers               sync.WaitGroup
+	incidentClosing               bool
 	backupLocalConfigPathOverride string
 	stopServicesOnce              sync.Once
 	finalizeOnce                  sync.Once
@@ -93,14 +97,14 @@ func NewApp(appRoot string, appVersion ...string) *App {
 		version = strings.TrimSpace(appVersion[0])
 	}
 	return &App{
-		appRoot:                strings.TrimSpace(appRoot),
-		version:                version,
-		profileBridgeRefs:      make(map[string]profileProxyBridgeRef),
-		deferredStartTargets:   make(map[string]deferredStartTargetsPlan),
-		automationTargetCursor: make(map[string]string),
-		profileWindowMarkers:   make(map[string]*profileWindowMarker),
-		profileRuntimeOps:      make(map[string]*sync.Mutex),
-		browserProcessMonitors: make(map[string]*browserProcessMonitor),
+		appRoot:                 strings.TrimSpace(appRoot),
+		version:                 version,
+		profileBridgeRefs:       make(map[string]profileProxyBridgeRef),
+		deferredStartTargets:    make(map[string]deferredStartTargetsPlan),
+		automationTargetCursor:  make(map[string]string),
+		profileWindowMarkers:    make(map[string]*profileWindowMarker),
+		profileRuntimeOps:       make(map[string]*sync.Mutex),
+		browserProcessMonitors:  make(map[string]*browserProcessMonitor),
 		launchReceipts:          make(map[string]BrowserLaunchReceiptV2),
 		kernelBinaryDigestCache: make(map[string]kernelBinaryDigestCacheEntry),
 		runtimeEvidence:         make(map[string]BrowserRuntimeEvidenceV2),

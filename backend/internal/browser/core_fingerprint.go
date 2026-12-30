@@ -2,6 +2,7 @@ package browser
 
 import (
 	"ant-chrome/backend/internal/config"
+	"ant-chrome/backend/internal/logger"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -73,27 +74,94 @@ func FingerprintBackendForDownload(source string) (config.FingerprintBackend, st
 	return "", ""
 }
 
+// Older probes only checked Clearcote and cached every other browser as unknown.
+func (manifest CoreFingerprintManifest) NeedsBackendProbe() bool {
+	return manifest.FingerprintBackend == config.FingerprintBackendGenericChromium && manifest.Provider == "unknown"
+}
+
 func (m *Manager) DetectCoreFingerprintBackend(corePath string) (config.FingerprintBackend, string) {
 	absolute := m.ResolveRelativePath(corePath)
-	if manifest, ok := ReadCoreFingerprintManifest(absolute); ok {
+	if manifest, ok := ReadCoreFingerprintManifest(absolute); ok && !manifest.NeedsBackendProbe() {
 		return manifest.FingerprintBackend, manifest.Provider
 	}
+	manifest, err := m.ForceDetectCoreFingerprintBackend(corePath)
+	if err != nil {
+		logger.New("Browser").Warn("内核自动探测失败，使用通用内核配置", logger.F("path", absolute), logger.F("error", err.Error()))
+		return config.FingerprintBackendGenericChromium, "unknown"
+	}
+	if err := WriteCoreFingerprintManifest(absolute, manifest); err != nil {
+		logger.New("Browser").Warn("保存内核探测结果失败", logger.F("error", err.Error()))
+	}
+	return manifest.FingerprintBackend, manifest.Provider
+}
+
+// ForceDetectCoreFingerprintBackend neither reads nor writes ant-core.json.
+func (m *Manager) ForceDetectCoreFingerprintBackend(corePath string) (CoreFingerprintManifest, error) {
+	if strings.TrimSpace(corePath) == "" {
+		return CoreFingerprintManifest{}, fmt.Errorf("内核路径不能为空")
+	}
+	absolute := m.ResolveRelativePath(corePath)
 	executable, _, ok := FindCoreExecutable(absolute)
 	if !ok {
-		return config.FingerprintBackendGenericChromium, "unknown"
+		return CoreFingerprintManifest{}, fmt.Errorf("未找到浏览器可执行文件")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	if ProbeClearcoteCompatibility(ctx, executable, m.ResolveRelativePath("data/core-probe")) == nil {
-		return config.FingerprintBackendClearcote, "clearcote-compatible"
+	manifest, err := classifyCoreProbe(func(cpu int) (coreProbeValues, error) {
+		var values coreProbeValues
+		err := probeCoreValues(ctx, executable, m.ResolveRelativePath("data/core-probe"), cpu, &values)
+		return values, err
+	})
+	manifest.ChromiumVersion = readCoreVersion(absolute)
+	return manifest, err
+}
+
+type coreProbeValues struct {
+	DeviceMemory        float64 `json:"deviceMemory"`
+	MaxTouchPoints      int     `json:"maxTouchPoints"`
+	HardwareConcurrency int     `json:"hardwareConcurrency"`
+	SecureContext       bool    `json:"secureContext"`
+}
+
+func classifyCoreProbe(probe func(int) (coreProbeValues, error)) (CoreFingerprintManifest, error) {
+	first, err := probe(6)
+	if err != nil {
+		return CoreFingerprintManifest{}, err
 	}
-	return config.FingerprintBackendGenericChromium, "unknown"
+	if first.DeviceMemory == 4 && first.MaxTouchPoints == 7 {
+		return CoreFingerprintManifest{FingerprintBackend: config.FingerprintBackendClearcote, Provider: "clearcote-compatible"}, nil
+	}
+	// A stock browser on a six-thread host can match the first value by chance.
+	if first.HardwareConcurrency == 6 {
+		second, err := probe(12)
+		if err != nil {
+			return CoreFingerprintManifest{}, err
+		}
+		if second.HardwareConcurrency == 12 {
+			return CoreFingerprintManifest{FingerprintBackend: config.FingerprintBackendFingerprintChromium, Provider: "fingerprint-chromium-compatible"}, nil
+		}
+	}
+	return CoreFingerprintManifest{FingerprintBackend: config.FingerprintBackendGenericChromium, Provider: "generic-chromium"}, nil
 }
 
 // Probe uses its own process/profile and an OS-assigned debugging port. No user profile is opened.
 func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot string) error {
+	var values coreProbeValues
+	if err := probeCoreValues(ctx, executable, probeRoot, 6, &values); err != nil {
+		return err
+	}
+	if values.DeviceMemory != 4 || values.MaxTouchPoints != 7 {
+		return fmt.Errorf("native Clearcote overrides not detected: %+v", values)
+	}
+	return nil
+}
+
+func probeCoreValues(ctx context.Context, executable, probeRoot string, cpu int, values *coreProbeValues) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(probeRoot, 0700); err != nil {
 		return err
 	}
@@ -113,7 +181,7 @@ func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot stri
 	go func() { _ = server.Serve(listener) }()
 	defer server.Close()
 	probeURL := "http://" + listener.Addr().String() + "/"
-	cmd := exec.Command(executable, "--headless=new", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+directory, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--fingerprint-device-memory=4", "--fingerprint-max-touch-points=7", probeURL)
+	cmd := exec.Command(executable, "--headless=new", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+directory, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--fingerprint=54321", "--fingerprint-hardware-concurrency="+strconv.Itoa(cpu), "--fingerprint-device-memory=4", "--fingerprint-max-touch-points=7", probeURL)
 	hideCoreProbeWindow(cmd)
 	if err = cmd.Start(); err != nil {
 		return err
@@ -140,7 +208,7 @@ func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot stri
 	for port == 0 {
 		raw, readErr := os.ReadFile(filepath.Join(directory, "DevToolsActivePort"))
 		if readErr == nil {
-			port, _ = strconv.Atoi(strings.SplitN(string(raw), "\n", 2)[0])
+			port, _ = strconv.Atoi(strings.TrimSpace(strings.SplitN(string(raw), "\n", 2)[0]))
 		}
 		if port > 0 {
 			break
@@ -194,7 +262,8 @@ func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot stri
 	deadline, _ := ctx.Deadline()
 	_ = socket.SetReadDeadline(deadline)
 	_ = socket.SetWriteDeadline(deadline)
-	if err = socket.WriteJSON(map[string]any{"id": 1, "method": "Runtime.evaluate", "params": map[string]any{"expression": "({deviceMemory:navigator.deviceMemory,maxTouchPoints:navigator.maxTouchPoints,secureContext:isSecureContext})", "returnByValue": true}}); err != nil {
+	evaluate := map[string]any{"id": 1, "method": "Runtime.evaluate", "params": map[string]any{"expression": "({hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory,maxTouchPoints:navigator.maxTouchPoints,secureContext:isSecureContext})", "returnByValue": true}}
+	if err = socket.WriteJSON(evaluate); err != nil {
 		return err
 	}
 	for {
@@ -202,11 +271,7 @@ func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot stri
 			ID     int `json:"id"`
 			Result struct {
 				Result struct {
-					Value struct {
-						DeviceMemory   float64 `json:"deviceMemory"`
-						MaxTouchPoints int     `json:"maxTouchPoints"`
-						SecureContext  bool    `json:"secureContext"`
-					} `json:"value"`
+					Value coreProbeValues `json:"value"`
 				} `json:"result"`
 			} `json:"result"`
 		}
@@ -222,14 +287,12 @@ func ProbeClearcoteCompatibility(ctx context.Context, executable, probeRoot stri
 				return ctx.Err()
 			case <-time.After(50 * time.Millisecond):
 			}
-			if err = socket.WriteJSON(map[string]any{"id": 1, "method": "Runtime.evaluate", "params": map[string]any{"expression": "({deviceMemory:navigator.deviceMemory,maxTouchPoints:navigator.maxTouchPoints,secureContext:isSecureContext})", "returnByValue": true}}); err != nil {
+			if err = socket.WriteJSON(evaluate); err != nil {
 				return err
 			}
 			continue
 		}
-		if message.Result.Result.Value.DeviceMemory != 4 || message.Result.Result.Value.MaxTouchPoints != 7 {
-			return fmt.Errorf("native Clearcote overrides not detected: %+v", message.Result.Result.Value)
-		}
+		*values = message.Result.Result.Value
 		_ = socket.WriteJSON(map[string]any{"id": 2, "method": "Browser.close"})
 		return nil
 	}

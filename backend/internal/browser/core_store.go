@@ -47,14 +47,7 @@ func (m *Manager) SaveCore(input CoreInput) error {
 		if existing, ok := m.GetCore(coreId); ok && !autoDetect {
 			backend = existing.FingerprintBackend.LegacyDefault()
 		} else {
-			var provider string
-			backend, provider = m.DetectCoreFingerprintBackend(corePath)
-			absolute := m.ResolveRelativePath(corePath)
-			if _, _, ok := FindCoreExecutable(absolute); ok {
-				if err := WriteCoreFingerprintManifest(absolute, CoreFingerprintManifest{Provider: provider, FingerprintBackend: backend, ChromiumVersion: m.GetChromeVersion(corePath)}); err != nil {
-					log.Warn("内核 manifest 保存失败", logger.F("error", err.Error()))
-				}
-			}
+			backend, _ = m.DetectCoreFingerprintBackend(corePath)
 		}
 	}
 

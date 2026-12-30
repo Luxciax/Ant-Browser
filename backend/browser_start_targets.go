@@ -1,10 +1,8 @@
 package backend
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/logger"
@@ -36,6 +34,12 @@ func buildBrowserLaunchTargets(startURLs []string, defaultStartURLs []string, sk
 		return nil, configuredTargets, true
 	}
 	if lightStartEnabled && len(configuredTargets) > 0 {
+		// A visible check page must never be navigated into a pre-existing tab.
+		for _, target := range configuredTargets {
+			if strings.EqualFold(target, fingerprintCheckBookmarkURL) || (strings.HasPrefix(target, "file:") && strings.Contains(target, "/data/fingerprint-check/")) {
+				return configuredTargets, nil, false
+			}
+		}
 		return []string{"about:blank"}, configuredTargets, false
 	}
 	if len(configuredTargets) > 0 {
@@ -98,42 +102,6 @@ func (a *App) clearDeferredStartTargets(profileId string) {
 	a.deferredStartTargetsMu.Lock()
 	delete(a.deferredStartTargets, profileId)
 	a.deferredStartTargetsMu.Unlock()
-}
-
-func cdpBrowserCallResult(debugPort int, method string, params map[string]any) (map[string]any, error) {
-	body, err := cdpGetEndpointBody(debugPort, "/json/version")
-	if err != nil {
-		return nil, fmt.Errorf("CDP /json/version 请求失败: %w", err)
-	}
-	var version cdpBrowserVersion
-	if err := json.Unmarshal(body, &version); err != nil {
-		return nil, fmt.Errorf("CDP browser target 解析失败: %w", err)
-	}
-	wsURL := strings.TrimSpace(version.WebSocketDebuggerUrl)
-	if wsURL == "" {
-		return nil, fmt.Errorf("未找到浏览器级 WebSocket 调试地址")
-	}
-
-	conn, err := cdpDialWebSocket(wsURL)
-	if err != nil {
-		return nil, fmt.Errorf("浏览器级 WebSocket 连接失败: %w", err)
-	}
-	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(cdpWebSocketReadTimeout))
-
-	msg := cdpMessage{Id: 1, Method: method, Params: params}
-	if err := conn.WriteJSON(msg); err != nil {
-		return nil, fmt.Errorf("浏览器级 CDP 命令发送失败: %w", err)
-	}
-
-	var cdpResp cdpResponse
-	if err := conn.ReadJSON(&cdpResp); err != nil {
-		return nil, fmt.Errorf("浏览器级 CDP 响应读取失败: %w", err)
-	}
-	if cdpResp.Error != nil {
-		return nil, fmt.Errorf("浏览器级 CDP 错误: %s", cdpResp.Error.Message)
-	}
-	return cdpResp.Result, nil
 }
 
 func createBrowserStartTarget(debugPort int, url string) error {

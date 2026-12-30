@@ -3,8 +3,10 @@ package backend
 import (
 	"ant-chrome/backend/internal/browser"
 	"ant-chrome/backend/internal/config"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -80,5 +82,55 @@ func TestBrowserCoreScanRegistersDetectedCoreInDAO(t *testing.T) {
 	}
 	if len(cores) != 1 || cores[0].CoreId != dao.list[0].CoreId {
 		t.Fatalf("扫描返回列表未包含新内核: %+v", cores)
+	}
+}
+
+func TestBrowserCoreDetectionBypassesCacheOnFailure(t *testing.T) {
+	root := t.TempDir()
+	app := NewApp(root)
+	app.browserMgr = browser.NewManager(config.DefaultConfig(), root)
+	dao := &browserCoreDAOStub{list: []browser.Core{{CoreId: "one", CorePath: root, CoreName: "demo", FingerprintBackend: config.FingerprintBackendClearcote}}}
+	app.browserMgr.CoreDAO = dao
+	manifest := browser.CoreFingerprintManifest{Provider: "clearcote", FingerprintBackend: config.FingerprintBackendClearcote}
+	if err := browser.WriteCoreFingerprintManifest(root, manifest); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := app.browserMgr.DetectCoreFingerprintBackend(root); got != manifest.FingerprintBackend {
+		t.Fatal(got)
+	}
+	if _, err := app.BrowserCoreDetectPathBackend(root); err == nil {
+		t.Fatal("path probe trusted cache")
+	}
+	if _, err := app.BrowserCoreDetectBackend("one"); err == nil {
+		t.Fatal("registered core probe trusted cache")
+	}
+	if _, err := app.BrowserCoreDetectBackend("missing"); err == nil {
+		t.Fatal("accepted missing core")
+	}
+	got, ok := browser.ReadCoreFingerprintManifest(root)
+	if !ok || got.FingerprintBackend != manifest.FingerprintBackend || dao.list[0].FingerprintBackend != manifest.FingerprintBackend {
+		t.Fatal("failed probe changed saved backend")
+	}
+}
+
+func TestBrowserCoreDetectionPersistsResult(t *testing.T) {
+	root := t.TempDir()
+	app := NewApp(root)
+	app.browserMgr = browser.NewManager(config.DefaultConfig(), root)
+	core := browser.Core{CoreId: "default", CoreName: "demo", CorePath: root, IsDefault: true, FingerprintBackend: config.FingerprintBackendGenericChromium}
+	dao := &browserCoreDAOStub{list: []browser.Core{core}}
+	app.browserMgr.CoreDAO = dao
+	manifest := browser.CoreFingerprintManifest{Provider: "fingerprint-chromium-compatible", FingerprintBackend: config.FingerprintBackendFingerprintChromium}
+	result, err := app.saveDetectedCoreBackend(core, manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := browser.ReadCoreFingerprintManifest(root)
+	if !ok || stored.Provider != manifest.Provider || stored.FingerprintBackend != manifest.FingerprintBackend || result.CoreId != core.CoreId || result.Message == "" || len(dao.list) != 1 || dao.list[0].FingerprintBackend != manifest.FingerprintBackend || !dao.list[0].IsDefault {
+		t.Fatalf("%+v %+v %+v", result, stored, dao.list)
+	}
+	raw, err := json.Marshal(coreDetectionResult("", manifest))
+	if err != nil || strings.Contains(string(raw), "coreId") || !strings.Contains(string(raw), `"fingerprintBackend":"fingerprint-chromium"`) {
+		t.Fatalf("path result: %s %v", raw, err)
 	}
 }

@@ -103,7 +103,7 @@ func (a *App) BrowserInstanceOpenUrl(profileId string, targetUrl string) (bool, 
 
 	fingerprintExpectedArgs := a.fingerprintCheckExpectedArgsFromProfile(snapshot)
 	normalizedTargetURL = a.resolveFingerprintCheckStartURLForExpectedArgsAndProfile(snapshot.ProfileId, fingerprintExpectedArgs, snapshot, normalizedTargetURL)
-	if err := ValidateBrowserStartURL(normalizedTargetURL); err != nil {
+	if err := a.validateBrowserStartURL(normalizedTargetURL); err != nil {
 		return false, fmt.Errorf("打开地址失败：%w", err)
 	}
 

@@ -187,7 +187,7 @@ func (a *App) openBrowserWindowForRunningProfile(profile *BrowserProfile, extraL
 
 func (a *App) openBrowserTabForRunningProfile(profile *BrowserProfile, extraLaunchArgs []string, startURLs []string) error {
 	explicitTargets := normalizeNonEmptyStrings(startURLs)
-	if err := validateBrowserStartURLs(explicitTargets); err != nil {
+	if err := a.validateBrowserStartURLs(explicitTargets); err != nil {
 		return err
 	}
 	targets := explicitTargets

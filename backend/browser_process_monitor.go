@@ -25,6 +25,7 @@ type browserProcessExitResult struct {
 	Err        error
 	StderrTail string
 	ExitCode   *int
+	exitedAt   time.Time
 }
 
 type browserProcessMonitor struct {
@@ -37,15 +38,16 @@ type browserProcessMonitor struct {
 	stderrGrace  sync.Once
 	waitDone     chan struct{}
 
-	mu             sync.Mutex
-	result         browserProcessExitResult
-	debugPort      int
-	profileID      string
-	runID          string
-	stopIntent     string
-	stopMethod     string
-	kernelBinary   string
-	ownedDebugPort int
+	mu              sync.Mutex
+	result          browserProcessExitResult
+	debugPort       int
+	profileID       string
+	runID           string
+	stopIntent      string
+	stopMethod      string
+	stopRequestedAt time.Time
+	kernelBinary    string
+	ownedDebugPort  int
 }
 
 func newBrowserProcessMonitor(cmd *exec.Cmd) (*browserProcessMonitor, error) {
@@ -272,7 +274,7 @@ func (m *browserProcessMonitor) waitForExit() {
 	err := m.cmd.Wait()
 
 	m.mu.Lock()
-	m.result = browserProcessExitResult{Err: err}
+	m.result = browserProcessExitResult{Err: err, exitedAt: time.Now()}
 	if m.cmd.ProcessState != nil {
 		code := m.cmd.ProcessState.ExitCode()
 		m.result.ExitCode = &code

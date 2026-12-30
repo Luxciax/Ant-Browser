@@ -41,4 +41,6 @@ export interface CoreDownloadProgress {
   phase: string
   progress: number
   message: string
+  targetDir?: string
+  savedArchivePath?: string
 }

@@ -201,14 +201,14 @@ func (a *App) prepareBrowserStartPlan(ctx context.Context, input browserStartInp
 	fingerprintExpectedArgs := combineFingerprintExpectedArgs(fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs)
 	defaultStartURLs := a.resolveFingerprintCheckStartURLsForExpectedArgsAndProfile(profile.ProfileId, fingerprintExpectedArgs, profile, mergeStartURLs(browserDefaultStartURLs(a.config), bookmarkStartURLs(bookmarks)))
 	startURLs := a.resolveFingerprintCheckStartURLsForExpectedArgsAndProfile(profile.ProfileId, fingerprintExpectedArgs, profile, input.StartURLs)
-	if err := validateBrowserStartURLs(startURLs); err != nil {
+	if err := a.validateBrowserStartURLs(startURLs); err != nil {
 		if releaseProxyBridge {
 			a.releaseProxyBridgeRef(acquiredProxyBridge)
 		}
 		profile.LastError = err.Error()
 		return nil, err
 	}
-	if err := validateBrowserStartURLs(defaultStartURLs); err != nil {
+	if err := a.validateBrowserStartURLs(defaultStartURLs); err != nil {
 		if releaseProxyBridge {
 			a.releaseProxyBridgeRef(acquiredProxyBridge)
 		}
