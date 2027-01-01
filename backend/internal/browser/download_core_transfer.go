@@ -56,6 +56,9 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 	numWorkers := 8
 	chunkSize := totalSize / int64(numWorkers)
 
+	downloadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	var wg sync.WaitGroup
 	var downloaded int64
 	var mu sync.Mutex
@@ -75,17 +78,18 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 
 			fail := func(err error) {
 				mu.Lock()
-				defer mu.Unlock()
 				if downloadErr == nil {
 					downloadErr = err
 				}
+				mu.Unlock()
+				cancel()
 			}
 			for retry := 0; retry < 3; retry++ {
-				if ctx.Err() != nil {
+				if downloadCtx.Err() != nil {
 					return
 				}
 
-				req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetUrl, nil)
+				req, err := http.NewRequestWithContext(downloadCtx, http.MethodGet, targetUrl, nil)
 				if err != nil {
 					fail(err)
 					return
@@ -98,7 +102,7 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 						return
 					}
 					select {
-					case <-ctx.Done():
+					case <-downloadCtx.Done():
 						return
 					case <-time.After(2 * time.Second):
 					}
@@ -114,7 +118,7 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 				var written int64
 
 				for {
-					if ctx.Err() != nil {
+					if downloadCtx.Err() != nil {
 						pResp.Body.Close()
 						return
 					}
@@ -160,10 +164,13 @@ func doConcurrentDownload(ctx context.Context, client *http.Client, targetUrl st
 	}
 
 	wg.Wait()
+	if downloadErr != nil {
+		return downloadErr
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return downloadErr
+	return nil
 }
 
 func doSingleThreadDownload(ctx context.Context, client *http.Client, targetUrl string, tempFile *os.File, totalSize int64, sendEvent func(string, int, string)) error {

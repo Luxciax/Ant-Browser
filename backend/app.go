@@ -76,6 +76,8 @@ type App struct {
 	workflowSchedulerCancel       context.CancelFunc
 	diagnosticsMu                 sync.Mutex
 	browserDiagnostics            map[string]context.CancelFunc
+	ipGeoGuardMu                  sync.Mutex
+	ipGeoGuards                   map[string]context.CancelFunc
 	incidentPersistMu             sync.Mutex
 	incidentMu                    sync.Mutex
 	incidents                     map[string]*diagnosticIncident

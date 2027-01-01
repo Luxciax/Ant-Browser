@@ -91,10 +91,7 @@ func (a *App) backupNormalizeImportedConfigPaths(incoming, current *config.Confi
 		}
 		fallback := currentCores[strings.TrimSpace(core.CoreId)]
 		if fallback == "" {
-			coreID := strings.TrimSpace(core.CoreId)
-			if coreID == "" {
-				coreID = fmt.Sprintf("core-%02d", i+1)
-			}
+			coreID := sanitizeBackupCoreID(core.CoreId, i)
 			fallback = filepath.Join(coreRoot, "external", coreID)
 		}
 		core.CorePath = a.backupNormalizeImportedRuntimePath(corePath, fallback)
@@ -161,18 +158,40 @@ func (a *App) backupNormalizeImportedRootPath(value, fallback string) string {
 	return filepath.ToSlash(clean)
 }
 
+func sanitizeBackupCoreID(coreID string, index int) string {
+	id := strings.TrimSpace(coreID)
+	if id == "" || id == "." || id == ".." {
+		return fmt.Sprintf("core-%02d", index+1)
+	}
+	for _, r := range id {
+		valid := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-'
+		if !valid {
+			return fmt.Sprintf("core-%02d", index+1)
+		}
+	}
+	return id
+}
+
 func (a *App) backupNormalizeImportedRuntimePath(value, fallback string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return value
 	}
+	safeFallback := strings.TrimSpace(fallback)
+	if safeFallback != "" && !a.backupPathWithinRuntimeRoots(a.resolveAppPath(safeFallback)) {
+		safeFallback = ""
+	}
 	if filepath.IsAbs(value) {
-		return a.backupNormalizePortablePath(value, fallback)
+		candidate := a.backupNormalizePortablePath(value, safeFallback)
+		if candidate != "" && !a.backupPathWithinRuntimeRoots(a.resolveAppPath(candidate)) {
+			return safeFallback
+		}
+		return candidate
 	}
 
 	clean := filepath.Clean(filepath.FromSlash(strings.ReplaceAll(value, "\\", "/")))
 	if clean == "." || !a.backupPathWithinRuntimeRoots(a.resolveAppPath(clean)) {
-		return strings.TrimSpace(fallback)
+		return safeFallback
 	}
 	return filepath.ToSlash(clean)
 }

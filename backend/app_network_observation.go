@@ -10,6 +10,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
+	"syscall"
 	"net/http/httptrace"
 	"net/url"
 	"os"
@@ -110,10 +112,35 @@ func networkAddressFamily(value string) string {
 	return "ipv6"
 }
 
+var (
+	observationCGNATPrefix     = netip.MustParsePrefix("100.64.0.0/10")
+	observationNAT64Prefix     = netip.MustParsePrefix("64:ff9b::/96")
+	observationLocalNAT64Prefix = netip.MustParsePrefix("64:ff9b:1::/48")
+)
+
+func disallowedObservationAddr(addr netip.Addr) bool {
+	if !addr.IsValid() {
+		return true
+	}
+	addr = addr.Unmap()
+	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() ||
+		addr.IsLinkLocalMulticast() || addr.IsUnspecified() || addr.IsMulticast() {
+		return true
+	}
+	return observationCGNATPrefix.Contains(addr) ||
+		observationNAT64Prefix.Contains(addr) ||
+		observationLocalNAT64Prefix.Contains(addr)
+}
+
 func disallowedObservationIP(ip net.IP) bool {
-	if ip == nil { return true }
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-		ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	if ip == nil {
+		return true
+	}
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return true
+	}
+	return disallowedObservationAddr(addr)
 }
 
 func validateObservationTarget(ctx context.Context, host string) error {
@@ -209,7 +236,21 @@ func (a *App) BrowserNetworkObserve(req BrowserNetworkObservationRequest) (*Brow
 		return &obs,err
 	}
 	ctx=httptrace.WithClientTrace(ctx,trace)
-	transport:=&http.Transport{Proxy:http.ProxyFromEnvironment,ForceAttemptHTTP2:true,DisableKeepAlives:true,TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12}}
+	dialer := &net.Dialer{
+		Timeout: timeout,
+		Control: func(_ string, address string, _ syscall.RawConn) error {
+			host, _, splitErr := net.SplitHostPort(address)
+			if splitErr != nil {
+				return fmt.Errorf("invalid observation dial address: %w", splitErr)
+			}
+			addr, parseErr := netip.ParseAddr(host)
+			if parseErr != nil || disallowedObservationAddr(addr) {
+				return fmt.Errorf("observation target dialed a disallowed IP address")
+			}
+			return nil
+		},
+	}
+	transport:=&http.Transport{Proxy:nil,DialContext:dialer.DialContext,ForceAttemptHTTP2:true,DisableKeepAlives:true,TLSClientConfig:&tls.Config{MinVersion:tls.VersionTLS12}}
 	client:=&http.Client{
 		Transport:transport,
 		CheckRedirect:func(_ *http.Request,_ []*http.Request) error{return http.ErrUseLastResponse},

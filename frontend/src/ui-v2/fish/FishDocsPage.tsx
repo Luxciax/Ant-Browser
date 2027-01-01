@@ -191,9 +191,9 @@ function EndpointDoc({ endpoint }: { endpoint: (typeof STRUCTURED_API_ENDPOINT_D
         <span className="bp-pill accent mono">{endpoint.method}</span>
         <span className="bp-code">{endpoint.path}</span>
       </div>
-      <h1 style={{ marginTop: 4 }}>{endpoint.label}</h1>
+      <h2 style={{ marginTop: 4 }}>{endpoint.label}</h2>
       <p>{endpoint.description}</p>
-      <h2>参数字段</h2>
+      <h3>参数字段</h3>
       {endpoint.fields.length ? (
         <div className="bp-table-wrap">
           <table className="bp-table" style={{ minWidth: 560 }}>

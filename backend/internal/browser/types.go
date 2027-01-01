@@ -37,6 +37,12 @@ type Profile struct {
 	DebugReady         bool                `json:"debugReady"`
 	Pid                int                 `json:"pid"`
 	RuntimeWarning     string              `json:"runtimeWarning"`
+	IPGeoStatus        string              `json:"ipGeoStatus,omitempty"`
+	IPGeoCountry       string              `json:"ipGeoCountry,omitempty"`
+	IPGeoTimezone      string              `json:"ipGeoTimezone,omitempty"`
+	IPGeoLocale        string              `json:"ipGeoLocale,omitempty"`
+	IPGeoBlocked       bool                `json:"ipGeoBlocked,omitempty"`
+	IPGeoReason        string              `json:"ipGeoReason,omitempty"`
 	LastError          string              `json:"lastError"`
 	CreatedAt          string              `json:"createdAt"`
 	UpdatedAt          string              `json:"updatedAt"`

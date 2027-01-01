@@ -100,7 +100,7 @@ const moreToolItems: RailItem[] = [
   { label: '备份中心', path: '/system/backup', icon: CloudArrowUp, match: (p) => p.startsWith('/system/backup') },
   { label: '通知中心', path: '/notifications', icon: Bell },
   { label: '使用文档', path: '/system/docs', icon: BookOpenText },
-  { label: '数据看板', path: '/charts', icon: ChartBar },
+  ...((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV ? [{ label: '数据看板', path: '/charts', icon: ChartBar }] : []),
   { label: '项目信息', path: '/profile', icon: Info },
 ]
 
@@ -149,8 +149,9 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
 
   const path = location.pathname
   const pageTitle = resolvePageTitle(path)
-  const isEditRoute = path.startsWith('/browser/edit/')
-  const showCreateEnvironment = path.startsWith('/browser/') && !isEditRoute
+  const showCreateEnvironment = path === '/browser/list' || path.startsWith('/browser/detail/')
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+  const quickLaunchShortcut = isMac ? '⌘ K' : 'Ctrl K'
 
   const isMoreActive = useMemo(
     () =>
@@ -266,12 +267,11 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
                 className={`bp-dock-btn${isMoreActive || moreMenuOpen ? ' active' : ''}`}
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect()
-                  setMoreMenuTop(Math.min(rect.top, window.innerHeight - 330))
+                  setMoreMenuTop(Math.max(12, Math.min(rect.top, window.innerHeight - 330)))
                   setMoreMenuOpen((open) => !open)
                 }}
               >
                 <DotsThree size={21} weight="bold" />
-                {unreadCount > 0 ? <span className="bp-dock-badge">{unreadCount > 9 ? '9+' : unreadCount}</span> : null}
               </button>
 
               {moreMenuOpen ? (
@@ -329,12 +329,12 @@ export function FishShell({ children, onOpenQuickLaunch }: FishShellProps) {
               <button
                 type="button"
                 className="bp-cmd-btn"
-                title="快速启动环境 (Ctrl+K)"
+                title={`快速启动环境 (${isMac ? '⌘+K' : 'Ctrl+K'})`}
                 onClick={onOpenQuickLaunch}
               >
                 <MagnifyingGlass size={15} weight="regular" />
                 <span>快速启动</span>
-                <kbd>Ctrl K</kbd>
+                <kbd>{quickLaunchShortcut}</kbd>
               </button>
 
               <div className="fish-notification-wrap" ref={notificationRef}>

@@ -123,6 +123,9 @@ func (a *App) backupCollectExternalCoreTargets(cfg *config.Config) []backupExter
 			continue
 		}
 		abs := a.resolveAppPath(p)
+		if !a.backupPathWithinRuntimeRoots(abs) {
+			continue
+		}
 		if backupPathWithin(abs, defaultChromeRoot) {
 			continue
 		}

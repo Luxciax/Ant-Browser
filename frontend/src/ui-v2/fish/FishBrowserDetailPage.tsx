@@ -145,8 +145,8 @@ export function FishBrowserDetailPage() {
   }, [proxies, profile])
   const groupName = useMemo(() => profile?.groupId ? groups.find((group) => group.groupId === profile.groupId)?.groupName || profile.groupId : '未分组', [groups, profile])
 
-  if (loading) return <div className="fish-content"><div className="fish-empty"><strong>正在读取实例详情</strong><span>同步运行状态、标签页和配置摘要。</span></div></div>
-  if (!profile) return <div className="fish-content"><div className="fish-empty"><strong>没有找到该实例</strong><span>它可能已被删除或移入回收站。</span><Link className="fish-btn" to="/browser/list" style={{ marginTop: 14 }}>返回实例列表</Link></div></div>
+  if (loading) return <div className="bp-content"><div className="bp-empty"><strong>正在读取实例详情</strong><span>同步运行状态、标签页和配置摘要。</span></div></div>
+  if (!profile) return <div className="bp-content"><div className="bp-empty"><strong>没有找到该实例</strong><span>它可能已被删除或移入回收站。</span><Link className="fish-btn" to="/browser/list" style={{ marginTop: 14 }}>返回实例列表</Link></div></div>
 
   const runtimeStatus = statusLabel(profile)
   const runtimeState = normalizeBrowserRuntimeState(profile)

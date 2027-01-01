@@ -311,17 +311,17 @@ export function FishTemplatesPage() {
       </div>
 
       {runtimeUnavailable ? (
-        <div className="fish-empty">
+        <div className="bp-empty">
           <strong>当前为纯浏览器预览模式</strong>
           <span>设备档案库（SQLite + Clearcote 预编译引擎）依赖桌面端 Wails 运行时。在 Ant Browser 桌面客户端中打开后，即可直接选择本地模板目录并管理全部档案。</span>
         </div>
       ) : loading ? (
-        <div className="fish-empty">
+        <div className="bp-empty">
           <strong>正在读取设备档案库</strong>
           <span>正在加载本地预编译 Persona 档案和宿主 GPU 匹配信息…</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="fish-empty">
+        <div className="bp-empty">
           <strong>暂无匹配的设备档案</strong>
           <span>点击右上角「导入模板目录」扫描本地 Kameleo K1 / MoreLogin M1 / M2 设备模板，或调整筛选条件。</span>
         </div>
@@ -473,8 +473,8 @@ export function FishTemplatesPage() {
               </div>
             </div>
             <div className="ui-v2-modal-foot">
-              <button type="button" className="ui-v2-btn" onClick={() => setManualDirOpen(false)}>取消</button>
-              <button type="button" className="ui-v2-btn primary" disabled={busy} onClick={() => void handleManualImport()}>
+              <button type="button" className="bp-btn" onClick={() => setManualDirOpen(false)}>取消</button>
+              <button type="button" className="bp-btn primary" disabled={busy} onClick={() => void handleManualImport()}>
                 {busy ? '导入中…' : '开始扫描导入'}
               </button>
             </div>

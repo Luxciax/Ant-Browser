@@ -44,8 +44,8 @@ export function ComposedChartExample() {
         <Area 
           yAxisId="left" 
           dataKey="利润" 
-          fill="#8884d8" 
-          stroke="#8884d8"
+          fill="var(--accent)" 
+          stroke="var(--accent)"
           fillOpacity={0.3} 
         />
         <Bar 
@@ -59,14 +59,14 @@ export function ComposedChartExample() {
           yAxisId="left" 
           dataKey="支出" 
           barSize={20} 
-          fill="#82ca9d" 
+          fill="var(--sage, #2e7d5b)" 
           radius={[4, 4, 0, 0]}
         />
         <Line 
           yAxisId="right" 
           dataKey="增长率" 
           type="monotone" 
-          stroke="#ff7300"
+          stroke="var(--accent-ink, var(--accent))"
           strokeWidth={2}
           activeDot={{ r: 6 }} 
         />

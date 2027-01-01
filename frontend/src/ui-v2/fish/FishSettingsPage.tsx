@@ -295,7 +295,7 @@ export function FishSettingsPage() {
   }
 
   if (loading || !settings || !automation || !launch) {
-    return <div className="fish-content"><div className="fish-data-empty"><strong>正在加载设置</strong></div></div>
+    return <div className="bp-content"><div className="bp-empty"><strong>正在加载设置</strong></div></div>
   }
 
   return (
@@ -308,7 +308,7 @@ export function FishSettingsPage() {
         <div className="bp-kpi-strip">
           <div className="bp-kpi-pill"><span>当前主题</span><strong>{themeConfigs.find((item) => item.id === theme)?.name || theme}</strong></div>
           <div className={`bp-kpi-pill${automation.settings.enabled ? ' sage' : ''}`}><span>自动化</span><strong>{automation.settings.enabled ? '开启' : '关闭'}</strong></div>
-          <div className="bp-kpi-pill"><span>运行时</span><strong>{automation.status.ready ? 'Ready' : automation.status.installed ? 'Installed' : 'Not installed'}</strong></div>
+          <div className="bp-kpi-pill"><span>运行时</span><strong>{automation.status.ready ? '已就绪' : automation.status.installed ? '已安装' : '未安装'}</strong></div>
           <div className="bp-kpi-pill"><span>Launch API</span><strong>{launch.ready ? `:${launch.port}` : '未就绪'}</strong></div>
         </div>
       </section>
@@ -319,10 +319,10 @@ export function FishSettingsPage() {
       </div>
 
       {tab === 'general' ? (
-        <section className="fish-module-section fish-form-grid">
-          <div className="fish-module-section-head">
+        <section className="bp-surface fish-module-section fish-form-grid">
+          <div className="bp-surface fish-module-section-head">
             <div><strong>应用与外观</strong><span>保存在本地应用设置中。</span></div>
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />{saving ? '保存中' : '保存'}</button>
+            <button className="bp-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />{saving ? '保存中' : '保存'}</button>
           </div>
           <div className="fish-form-grid two">
             <label className="fish-field"><span>应用名称</span><input className="fish-input" value={settings.appName} onChange={(event) => setSettings({ ...settings, appName: event.target.value })} /></label>
@@ -455,12 +455,12 @@ export function FishSettingsPage() {
           <div className="fish-setting-row"><div><strong>通知</strong><span>显示应用通知与异常提醒。</span></div><FishSwitch checked={settings.enableNotifications} onChange={(value) => setSettings({ ...settings, enableNotifications: value })} /></div>
           <div className="fish-setting-row"><div><strong>自动保存</strong><span>允许编辑页周期性保存草稿。</span></div><FishSwitch checked={settings.enableAutoSave} onChange={(value) => setSettings({ ...settings, enableAutoSave: value })} /></div>
           {settings.enableAutoSave ? <label className="fish-field"><span>自动保存间隔（秒）</span><input className="fish-input" type="number" min={5} value={settings.autoSaveInterval} onChange={(event) => setSettings({ ...settings, autoSaveInterval: Number(event.target.value) || 30 })} /></label> : null}
-          <button className="fish-btn" onClick={() => setResetSettingsOpen(true)}>恢复默认设置</button>
+          <button className="bp-btn" onClick={() => setResetSettingsOpen(true)}>恢复默认设置</button>
         </section>
       ) : null}
 
       {tab === 'automation' ? (
-        <section className="fish-module-section fish-form-grid">
+        <section className="bp-surface fish-module-section fish-form-grid">
           <div className="fish-setting-row"><div><strong>启用自动化</strong><span>允许 Playwright CDP / Launch API 脚本运行。</span></div><FishSwitch checked={automation.settings.enabled} onChange={(value) => void saveAutomation({ enabled: value })} /></div>
           <div className="fish-setting-row"><div><strong>默认无头模式</strong><span>脚本未单独声明时使用 headless。</span></div><FishSwitch checked={automation.settings.headlessDefault} onChange={(value) => void saveAutomation({ headless: value })} /></div>
           <div className="fish-form-grid two">
@@ -469,21 +469,21 @@ export function FishSettingsPage() {
           </div>
           <div className="fish-setting-row"><div><strong>允许 TypeScript 构建</strong><span>导入脚本包时允许 TS 编译。</span></div><FishSwitch checked={automation.settings.allowTypeScriptBuild} onChange={(value) => void saveTypeScriptBuild(value)} /></div>
           <div className="fish-inline-actions">
-            <button className="fish-btn primary" disabled={saving} onClick={() => void saveRuntime(automation.settings.nodeSource as AutomationNodeSource)}><FloppyDisk size={15} weight="duotone" />保存运行时设置</button>
-            <button className="fish-btn" onClick={() => void probe()}><ArrowsClockwise size={15} weight="regular" />检测系统 Node</button>
-            <button className="fish-btn" onClick={() => void selfCheck()}><ShieldCheck size={15} weight="duotone" />运行时自检</button>
-            <button className="fish-btn" disabled={action === 'runtime'} onClick={() => void installRuntime()}><DownloadSimple size={15} weight="duotone" />{action === 'runtime' ? '安装中' : '安装运行时'}</button>
+            <button className="bp-btn primary" disabled={saving} onClick={() => void saveRuntime(automation.settings.nodeSource as AutomationNodeSource)}><FloppyDisk size={15} weight="duotone" />保存运行时设置</button>
+            <button className="bp-btn" onClick={() => void probe()}><ArrowsClockwise size={15} weight="regular" />检测系统 Node</button>
+            <button className="bp-btn" onClick={() => void selfCheck()}><ShieldCheck size={15} weight="duotone" />运行时自检</button>
+            <button className="bp-btn" disabled={action === 'runtime'} onClick={() => void installRuntime()}><DownloadSimple size={15} weight="duotone" />{action === 'runtime' ? '安装中' : '安装运行时'}</button>
           </div>
           {nodeProbe ? <div className={`fish-inline-note${nodeProbe.ok ? ' success' : ' danger'}`}>{nodeProbe.ok ? `${nodeProbe.path} · ${nodeProbe.version}` : '系统 Node 不可用'}</div> : null}
           {runtimeCheck ? <div className={`fish-inline-note${runtimeCheck.ok ? ' success' : ' danger'}`}>{runtimeCheck.ok ? `Node ${runtimeCheck.nodeVersion} · Playwright ${runtimeCheck.playwrightVersion}` : '自动化运行时自检未通过'}</div> : null}
           {automationProgress ? <Progress progress={automationProgress.progress} message={automationProgress.message} /> : null}
-          <div className="fish-module-section">
-            <div className="fish-module-section-head"><div><strong>Launch API</strong><span>{launch.baseUrl}</span></div></div>
+          <div className="bp-surface fish-module-section">
+            <div className="bp-surface fish-module-section-head"><div><strong>Launch API</strong><span>{launch.baseUrl}</span></div></div>
             <div className="fish-form-grid two">
               <label className="fish-field"><span>Host</span><input className="fish-input" readOnly value={launch.host} /></label>
               <label className="fish-field"><span>首选端口</span><input className="fish-input" type="number" min={1} max={65535} value={launch.preferredPort} onChange={(event) => setLaunch({ ...launch, preferredPort: Number(event.target.value) || 19876 })} /></label>
             </div>
-            <button className="fish-btn" disabled={saving} onClick={() => void saveLaunch()}>保存端口</button>
+            <button className="bp-btn" disabled={saving} onClick={() => void saveLaunch()}>保存端口</button>
             <div className="fish-setting-row">
               <div><strong>MCP Server</strong><span>{launch.mcp.enabled ? `${launch.mcp.toolCount} 个工具 · 复用 Launch API 鉴权` : '未启用'}</span></div>
               <span className="fish-inline-note success">{launch.mcp.path || '/mcp'}</span>
@@ -494,21 +494,21 @@ export function FishSettingsPage() {
       ) : null}
 
       {tab === 'backup' ? (
-        <section className="fish-module-section fish-form-grid">
-          <div className="fish-module-section-head">
+        <section className="bp-surface fish-module-section fish-form-grid">
+          <div className="bp-surface fish-module-section-head">
             <div><strong>备份与恢复</strong><span>最新上游已经提供独立备份中心，统一管理本地、OpenList、S3、定时备份、恢复历史和冲突处理。</span></div>
           </div>
           <div className="fish-setting-row">
             <div><strong>打开备份中心</strong><span>避免在设置页维护第二套备份状态和导入流程。</span></div>
-            <button className="fish-btn primary" type="button" onClick={() => navigate('/system/backup')}>进入备份中心</button>
+            <button className="bp-btn primary" type="button" onClick={() => navigate('/system/backup')}>进入备份中心</button>
           </div>
         </section>
       ) : null}
 
       {tab === 'advanced' ? (
         <>
-          <section className="fish-module-section fish-form-grid">
-            <div className="fish-module-section-head">
+          <section className="bp-surface fish-module-section fish-form-grid">
+            <div className="bp-surface fish-module-section-head">
               <div><strong>浏览器诊断与指纹噪声</strong><span>保存在 config.yaml 中，修改后对新启动的浏览器实例生效，不会中断运行中的实例。</span></div>
             </div>
             {browserSettings ? (
@@ -574,10 +574,10 @@ export function FishSettingsPage() {
             ) : null}
           </section>
 
-          <section className="fish-module-section fish-form-grid">
-            <div className="fish-module-section-head">
+          <section className="bp-surface fish-module-section fish-form-grid">
+            <div className="bp-surface fish-module-section-head">
               <div><strong>高级运行参数</strong><span>这些设置主要影响应用自身资源与日志策略。</span></div>
-              <button className="fish-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />保存</button>
+              <button className="bp-btn primary" disabled={saving} onClick={() => void saveGeneral()}><FloppyDisk size={15} weight="duotone" />保存</button>
             </div>
             <div className="fish-form-grid two">
               <label className="fish-field"><span>最大上传 MB</span><input className="fish-input" type="number" min={1} value={settings.maxUploadSize} onChange={(event) => setSettings({ ...settings, maxUploadSize: Number(event.target.value) || 10 })} /></label>

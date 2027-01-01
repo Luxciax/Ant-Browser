@@ -101,7 +101,7 @@ function StepList({ steps, onChange, depth=0 }: { steps:BrowserWorkflowStep[]; o
         <label className="fish-workflow-breakpoint"><input type="checkbox" checked={!!step.breakpoint} onChange={e=>patch(index,{...step,breakpoint:e.target.checked})}/> 在此步骤前暂停</label>
       </div>
     </div>)}
-    <button className="fish-btn" onClick={()=>onChange([...steps,createStep()])}><Plus size={15}/>添加步骤</button>
+    <button type="button" className="bp-btn sm" onClick={()=>onChange([...steps,createStep()])}><Plus size={15}/>添加步骤</button>
   </div>
 }
 

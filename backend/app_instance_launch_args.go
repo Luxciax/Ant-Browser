@@ -131,6 +131,13 @@ func (a *App) markProfileStoppedLocked(profileId string, profile *BrowserProfile
 		return
 	}
 	a.stopBrowserDiagnostics(profileId)
+	a.stopBrowserIPGeoGuard(profileId)
+	profile.IPGeoStatus = ""
+	profile.IPGeoCountry = ""
+	profile.IPGeoTimezone = ""
+	profile.IPGeoLocale = ""
+	profile.IPGeoBlocked = false
+	profile.IPGeoReason = ""
 	delete(a.browserProcessMonitors, profileId)
 	a.stopProfileWindowMarker(profileId)
 	profile.WindowMarkerCode = ""

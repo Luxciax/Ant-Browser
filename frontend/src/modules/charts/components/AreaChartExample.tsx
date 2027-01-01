@@ -39,24 +39,24 @@ export function AreaChartExample() {
           type="monotone" 
           dataKey="系统A" 
           stackId="1"
-          stroke="#8884d8" 
-          fill="#8884d8"
+          stroke="var(--accent)" 
+          fill="var(--accent)"
           fillOpacity={0.6}
         />
         <Area 
           type="monotone" 
           dataKey="系统B" 
           stackId="1"
-          stroke="#82ca9d" 
-          fill="#82ca9d"
+          stroke="var(--sage, #2e7d5b)" 
+          fill="var(--sage, #2e7d5b)"
           fillOpacity={0.6}
         />
         <Area 
           type="monotone" 
           dataKey="系统C" 
           stackId="1"
-          stroke="#ffc658" 
-          fill="#ffc658"
+          stroke="var(--amber, #d97706)" 
+          fill="var(--amber, #d97706)"
           fillOpacity={0.6}
         />
       </AreaChart>

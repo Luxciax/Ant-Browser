@@ -63,6 +63,12 @@ func browserInstanceEventPayload(profile *BrowserProfile, reused bool) map[strin
 		"reused":           reused,
 		"running":          profile.Running,
 		"runtimeWarning":   profile.RuntimeWarning,
+		"ipGeoStatus":      profile.IPGeoStatus,
+		"ipGeoCountry":     profile.IPGeoCountry,
+		"ipGeoTimezone":    profile.IPGeoTimezone,
+		"ipGeoLocale":      profile.IPGeoLocale,
+		"ipGeoBlocked":     profile.IPGeoBlocked,
+		"ipGeoReason":      profile.IPGeoReason,
 		"lastError":        profile.LastError,
 		"windowMarkerCode": profile.WindowMarkerCode,
 	}
@@ -79,6 +85,12 @@ func (a *App) markProfileStartingLocked(profile *BrowserProfile) {
 	profile.Pid = 0
 	profile.DebugPort = 0
 	profile.RuntimeWarning = ""
+	profile.IPGeoStatus = ""
+	profile.IPGeoCountry = ""
+	profile.IPGeoTimezone = ""
+	profile.IPGeoLocale = ""
+	profile.IPGeoBlocked = false
+	profile.IPGeoReason = ""
 	profile.LastError = ""
 }
 
@@ -94,6 +106,7 @@ func (a *App) markProfileFailedLocked(profileId string, profile *BrowserProfile,
 		return
 	}
 	a.stopBrowserDiagnostics(profileId)
+	a.stopBrowserIPGeoGuard(profileId)
 	if monitor := a.browserProcessMonitors[profileId]; monitor != nil {
 		monitor.closeCapture()
 	}

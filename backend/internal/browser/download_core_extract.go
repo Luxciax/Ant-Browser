@@ -14,6 +14,18 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
+type CoreArchiveExtractLimits struct {
+	MaxEntries           int
+	MaxUncompressedBytes int64
+	MaxSingleFileBytes   int64
+}
+
+var defaultCoreArchiveExtractLimits = CoreArchiveExtractLimits{
+	MaxEntries:           100_000,
+	MaxUncompressedBytes: 4 << 30, // 4 GiB
+	MaxSingleFileBytes:   2 << 30, // 2 GiB
+}
+
 type archiveEntryMeta struct {
 	Name string
 }
@@ -69,6 +81,7 @@ func ExtractCoreArchiveAndStripRootForImport(archivePath, dest string, progressC
 }
 
 func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int, string)) error {
+	limits := defaultCoreArchiveExtractLimits
 	reader, err := zip.OpenReader(archivePath)
 	if err != nil {
 		return err
@@ -77,6 +90,9 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 
 	if len(reader.File) == 0 {
 		return fmt.Errorf("空的压缩包")
+	}
+	if limits.MaxEntries > 0 && len(reader.File) > limits.MaxEntries {
+		return fmt.Errorf("压缩包条目数超过安全上限 (%d > %d)", len(reader.File), limits.MaxEntries)
 	}
 	metas := make([]archiveEntryMeta, 0, len(reader.File))
 	for _, file := range reader.File {
@@ -87,6 +103,7 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		return err
 	}
 
+	var totalWritten int64
 	progress := archiveProgress{total: len(reader.File)}
 	for _, file := range reader.File {
 		progress.report(progressCb)
@@ -98,6 +115,9 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		if err != nil {
 			return err
 		}
+		if file.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("压缩包包含不允许的符号链接: %s", cleanName)
+		}
 		if file.FileInfo().IsDir() {
 			if err := os.MkdirAll(targetPath, file.Mode().Perm()); err != nil {
 				return err
@@ -107,19 +127,28 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 			return err
 		}
-		rc, err := file.Open()
+		remaining := remainingArchiveBytes(limits, totalWritten)
+		written, err := extractZipEntry(file, dest, targetPath, remaining)
 		if err != nil {
-			return fmt.Errorf("读取压缩包文件失败 %s: %w", file.Name, err)
-		}
-		if err := writeReaderToFile(targetPath, rc, file.Mode().Perm()); err != nil {
 			return err
 		}
+		totalWritten += written
 	}
 	progressCb(100, "解压完成！")
 	return nil
 }
 
+func extractZipEntry(file *zip.File, dest, targetPath string, maxBytes int64) (int64, error) {
+	rc, err := file.Open()
+	if err != nil {
+		return 0, fmt.Errorf("读取压缩包文件失败 %s: %w", file.Name, err)
+	}
+	defer rc.Close()
+	return writeReaderToFileWithLimit(dest, targetPath, rc, file.Mode().Perm(), maxBytes)
+}
+
 func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int, string)) error {
+	limits := defaultCoreArchiveExtractLimits
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
@@ -137,6 +166,7 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 
 	reader := tar.NewReader(stream)
 	entryCount := 0
+	var totalWritten int64
 	topLevels := make(map[string]struct{})
 	for {
 		header, err := reader.Next()
@@ -147,6 +177,9 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 			return err
 		}
 		entryCount++
+		if limits.MaxEntries > 0 && entryCount > limits.MaxEntries {
+			return fmt.Errorf("压缩包条目数超过安全上限 (%d)", limits.MaxEntries)
+		}
 		if entryCount == 1 || entryCount%50 == 0 {
 			progressCb(0, fmt.Sprintf("正在解压文件 %d...", entryCount))
 		}
@@ -167,7 +200,13 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 				return err
 			}
 		case tar.TypeSymlink:
+			if err := validateArchiveSymlink(dest, targetPath, header.Linkname); err != nil {
+				return fmt.Errorf("非法符号链接 %s -> %s: %w", cleanName, header.Linkname, err)
+			}
 			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+				return err
+			}
+			if err := ensureParentWithinDest(dest, targetPath); err != nil {
 				return err
 			}
 			_ = os.Remove(targetPath)
@@ -178,9 +217,12 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 				return err
 			}
-			if err := writeReaderToFile(targetPath, reader, header.FileInfo().Mode().Perm()); err != nil {
+			remaining := remainingArchiveBytes(limits, totalWritten)
+			written, err := writeReaderToFileWithLimit(dest, targetPath, reader, header.FileInfo().Mode().Perm(), remaining)
+			if err != nil {
 				return err
 			}
+			totalWritten += written
 		}
 	}
 	if entryCount == 0 {
@@ -190,6 +232,63 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		return err
 	}
 	progressCb(100, "解压完成！")
+	return nil
+}
+
+func remainingArchiveBytes(limits CoreArchiveExtractLimits, totalWritten int64) int64 {
+	var maxBytes int64
+	if limits.MaxSingleFileBytes > 0 {
+		maxBytes = limits.MaxSingleFileBytes
+	}
+	if limits.MaxUncompressedBytes > 0 {
+		rem := limits.MaxUncompressedBytes - totalWritten
+		if rem < 0 {
+			rem = 0
+		}
+		if maxBytes == 0 || rem < maxBytes {
+			maxBytes = rem
+		}
+	}
+	return maxBytes
+}
+
+func validateArchiveSymlink(dest, targetPath, linkname string) error {
+	trimmed := strings.TrimSpace(linkname)
+	if trimmed == "" {
+		return fmt.Errorf("符号链接目标为空")
+	}
+	if filepath.IsAbs(trimmed) || strings.HasPrefix(trimmed, "/") || strings.HasPrefix(trimmed, "\\") {
+		return fmt.Errorf("不允许绝对路径符号链接")
+	}
+	destAbs, err := filepath.Abs(dest)
+	if err != nil {
+		return err
+	}
+	resolved := filepath.Clean(filepath.Join(filepath.Dir(targetPath), filepath.FromSlash(strings.ReplaceAll(trimmed, "\\", "/"))))
+	resolvedAbs, err := filepath.Abs(resolved)
+	if err != nil {
+		return err
+	}
+	if resolvedAbs != destAbs && !strings.HasPrefix(resolvedAbs, destAbs+string(os.PathSeparator)) {
+		return fmt.Errorf("符号链接目标越界")
+	}
+	return nil
+}
+
+func ensureParentWithinDest(dest, targetPath string) error {
+	destReal, err := filepath.EvalSymlinks(dest)
+	if err != nil {
+		return fmt.Errorf("校验解压目标目录失败: %w", err)
+	}
+	parentReal, err := filepath.EvalSymlinks(filepath.Dir(targetPath))
+	if err != nil {
+		return fmt.Errorf("校验解压父目录失败: %w", err)
+	}
+	destReal = filepath.Clean(destReal)
+	parentReal = filepath.Clean(parentReal)
+	if parentReal != destReal && !strings.HasPrefix(parentReal, destReal+string(os.PathSeparator)) {
+		return fmt.Errorf("解压路径通过符号链接逃逸目标目录: %s", targetPath)
+	}
 	return nil
 }
 
@@ -330,16 +429,36 @@ func safeArchiveTargetPath(dest, cleanName string) (string, error) {
 }
 
 func writeReaderToFile(targetPath string, reader io.Reader, mode os.FileMode) error {
+	_, err := writeReaderToFileWithLimit(filepath.Dir(targetPath), targetPath, reader, mode, 0)
+	return err
+}
+
+func writeReaderToFileWithLimit(dest, targetPath string, reader io.Reader, mode os.FileMode, maxBytes int64) (int64, error) {
+	if err := ensureParentWithinDest(dest, targetPath); err != nil {
+		return 0, err
+	}
+	if info, err := os.Lstat(targetPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return 0, fmt.Errorf("目标文件为符号链接，拒绝覆盖写入: %s", targetPath)
+	}
 	outFile, err := os.OpenFile(targetPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
-		return fmt.Errorf("打开解压文件写入失败 %s: %w", targetPath, err)
+		return 0, fmt.Errorf("打开解压文件写入失败 %s: %w", targetPath, err)
 	}
-	_, copyErr := io.Copy(outFile, reader)
+	src := reader
+	if maxBytes > 0 {
+		src = io.LimitReader(reader, maxBytes+1)
+	}
+	written, copyErr := io.Copy(outFile, src)
 	closeErr := outFile.Close()
 	if copyErr != nil {
-		return fmt.Errorf("写入文件流失败 %s: %w", targetPath, copyErr)
+		_ = os.Remove(targetPath)
+		return 0, fmt.Errorf("写入文件流失败 %s: %w", targetPath, copyErr)
 	}
-	return closeErr
+	if maxBytes > 0 && written > maxBytes {
+		_ = os.Remove(targetPath)
+		return 0, fmt.Errorf("解压文件体积超过安全上限 (%d bytes): %s", maxBytes, targetPath)
+	}
+	return written, closeErr
 }
 
 func (p *archiveProgress) report(progressCb func(int, string)) {
