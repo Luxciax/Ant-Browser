@@ -56,6 +56,7 @@ export function useProxyImportFlow({
   const [importDnsServers, setImportDnsServers] = useState('')
   const [importNamePrefix, setImportNamePrefix] = useState('')
   const [importGroupName, setImportGroupName] = useState('')
+  const [importDirectProtocol, setImportDirectProtocol] = useState<DirectImportForm['protocol']>('socks5')
   const [chainImportText, setChainImportText] = useState('')
   const [directImportText, setDirectImportText] = useState('')
   const [chainImportForm, setChainImportForm] = useState<ChainImportForm>(() => createInitialChainImportForm())
@@ -146,7 +147,7 @@ export function useProxyImportFlow({
 
   const handleApplyDirectText = () => {
     try {
-      const { form, groupName } = parseDirectImportText(directImportText)
+      const { form, groupName } = parseDirectImportText(directImportText, directImportForm.protocol)
       setDirectImportForm(form)
       if (groupName) setImportGroupName(groupName)
       setDirectImportText('')
@@ -204,10 +205,20 @@ export function useProxyImportFlow({
       let candidates
       let previewGroupName = importGroupName.trim()
       if (importMode === 'clash') {
-        candidates = buildImportCandidatesFromClash(await parseProxyImportText(importText), prefix)
+        try {
+          candidates = buildImportCandidatesFromClash(await parseProxyImportText(importText), prefix)
+        } catch (clashError) {
+          try {
+            const parsedDirect = buildDirectImportCandidatesFromText(importText, importDirectProtocol, prefix)
+            candidates = parsedDirect.candidates
+            if (!previewGroupName) previewGroupName = parsedDirect.defaultGroupName
+          } catch {
+            throw clashError
+          }
+        }
       } else if (importMode === 'direct') {
         if (directImportText.trim()) {
-          const parsed = buildDirectImportCandidatesFromText(directImportText)
+          const parsed = buildDirectImportCandidatesFromText(directImportText, directImportForm.protocol, prefix)
           candidates = parsed.candidates
           if (!previewGroupName) previewGroupName = parsed.defaultGroupName
         } else {
@@ -308,7 +319,7 @@ export function useProxyImportFlow({
 
   return {
     importModalOpen, setImportModalOpen, importMode, importUrl, importFetchProxyId, importResolvedUrl, importText,
-    importDnsServers, importNamePrefix, importGroupName, chainImportText, directImportText,
+    importDnsServers, importNamePrefix, importGroupName, importDirectProtocol, setImportDirectProtocol, chainImportText, directImportText,
     chainImportForm, directImportForm, previewModalOpen, setPreviewModalOpen, previewList, removedPreviewProxyNames,
     importing, fetchingImportUrl, parsingImport, canParseImport, setImportText: (value: string) => { setImportText(value); setImportResolvedUrl('') }, setImportDnsServers,
     setImportNamePrefix, setImportGroupName, setImportFetchProxyId, setChainImportText, setDirectImportText,

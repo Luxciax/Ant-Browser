@@ -122,7 +122,7 @@ export const DIRECT_PROXY_PROTOCOL_OPTIONS = [
 
 export const INITIAL_DIRECT_IMPORT_FORM: DirectImportForm = {
   proxyName: '',
-  protocol: 'http',
+  protocol: 'socks5',
   server: '',
   port: '',
   username: '',

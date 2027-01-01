@@ -25,7 +25,9 @@ import {
   buildChainImportCandidate,
   buildDirectImportCandidate,
   createInitialChainImportForm,
+  detectProxyNodeProtocol,
   ensureBuiltinProxies,
+  nextProxyID,
   sourceHostLabel,
   toChainImportForm,
   toDirectImportForm,
@@ -45,7 +47,7 @@ import { useProxyDeleteFlow } from '../../modules/browser/pages/proxyPool/usePro
 import { useProxyCoreDownload } from '../../modules/browser/pages/proxyPool/useProxyCoreDownload'
 import { useProxyPoolFilter } from '../../modules/browser/pages/proxyPool/useProxyPoolFilter'
 import { FishConfirm, FishSwitch } from './FishFormPrimitives'
-import { FishProxyCheckSettingsModal, FishProxyCoreModal, FishProxyEditModal, FishProxyGuideModal, FishProxyHealthModal, FishProxyImportModal, FishProxyPreviewModal, type FishProxyEditFormValue } from './FishProxyPoolModals'
+import { FishProxyChainCreateModal, FishProxyCheckSettingsModal, FishProxyCoreModal, FishProxyEditModal, FishProxyGuideModal, FishProxyHealthModal, FishProxyImportModal, FishProxyPreviewModal, type FishProxyEditFormValue } from './FishProxyPoolModals'
 import './fish-proxy.css'
 
 function latencyLabel(value: number | undefined) {
@@ -99,6 +101,11 @@ export function FishProxyPoolPage() {
   const [directEditForm, setDirectEditForm] = useState<DirectImportForm>({ ...INITIAL_DIRECT_IMPORT_FORM })
   const [editForm, setEditForm] = useState<FishProxyEditFormValue>({ proxyName: '', proxyConfig: '', preferredKernel: 'auto', dnsServers: '', groupName: '' })
   const [saving, setSaving] = useState(false)
+  const [chainCreateOpen, setChainCreateOpen] = useState(false)
+  const [chainCreateForm, setChainCreateForm] = useState<ChainImportForm>(() => createInitialChainImportForm())
+  const [chainCreateGroup, setChainCreateGroup] = useState('链式代理')
+  const [chainCreateKernel, setChainCreateKernel] = useState('auto')
+  const [savingChainCreate, setSavingChainCreate] = useState(false)
 
   const saveProxies = useCallback(async (list: BrowserProxy[]) => {
     await saveBrowserProxies(list)
@@ -151,6 +158,100 @@ export function FishProxyPoolPage() {
   }
 
   const updateChainEditHop = (hop: 'first' | 'second', field: keyof ChainImportForm['first'], value: string) => setChainEditForm((current) => ({ ...current, [hop]: { ...current[hop], [field]: value } }))
+
+  const updateChainCreateHop = (hop: 'first' | 'second', field: keyof ChainImportForm['first'], value: string) => setChainCreateForm((current) => ({ ...current, [hop]: { ...current[hop], [field]: value } }))
+
+  const handleOpenChainCreateFromNode = (record: ProxyDisplayInfo) => {
+    const proxy = proxies.find((item) => item.proxyId === record.proxyId)
+    if (!proxy || BUILTIN_PROXY_IDS.has(proxy.proxyId)) return
+    const base = createInitialChainImportForm()
+    const direct = toDirectImportForm(proxy.proxyName, proxy.proxyConfig)
+    const nodeProtocol = detectProxyNodeProtocol(proxy.proxyConfig)
+
+    if (direct) {
+      const firstPoolNode = proxies.find((item) => item.proxyId !== proxy.proxyId && !BUILTIN_PROXY_IDS.has(item.proxyId) && !item.proxyConfig.trim().toLowerCase().startsWith('chain+') && Boolean(detectProxyNodeProtocol(item.proxyConfig)))
+      const firstNodeProtocol = firstPoolNode ? detectProxyNodeProtocol(firstPoolNode.proxyConfig) : null
+      setChainCreateForm({
+        ...base,
+        proxyName: firstPoolNode ? `${firstPoolNode.proxyName} → ${proxy.proxyName}` : `链式代理 → ${proxy.proxyName}`,
+        firstMode: firstNodeProtocol ? 'node' : 'standard',
+        firstNodeProtocol: firstNodeProtocol || 'vless',
+        firstNodeSource: 'pool',
+        firstProxyId: firstPoolNode?.proxyId || '',
+        firstProxyConfig: firstPoolNode?.proxyConfig || '',
+        second: {
+          protocol: direct.protocol === 'socks5' ? 'socks5' : 'http',
+          server: direct.server,
+          port: direct.port,
+          username: direct.username,
+          password: direct.password,
+        },
+      })
+    } else if (nodeProtocol) {
+      const firstDirectNode = proxies.find((item) => item.proxyId !== proxy.proxyId && Boolean(toDirectImportForm(item.proxyName, item.proxyConfig)))
+      const firstDirectParsed = firstDirectNode ? toDirectImportForm(firstDirectNode.proxyName, firstDirectNode.proxyConfig) : null
+      setChainCreateForm({
+        ...base,
+        proxyName: firstDirectNode ? `${proxy.proxyName} → ${firstDirectNode.proxyName}` : `${proxy.proxyName} → 落地代理`,
+        firstMode: 'node',
+        firstNodeProtocol: nodeProtocol,
+        firstNodeSource: 'pool',
+        firstProxyId: proxy.proxyId,
+        firstProxyConfig: proxy.proxyConfig,
+        second: firstDirectParsed ? {
+          protocol: firstDirectParsed.protocol === 'socks5' ? 'socks5' : 'http',
+          server: firstDirectParsed.server,
+          port: firstDirectParsed.port,
+          username: firstDirectParsed.username,
+          password: firstDirectParsed.password,
+        } : { ...base.second, protocol: 'socks5' },
+      })
+    } else {
+      toast.warning('该节点类型暂不支持直接作为链式代理跳点')
+      return
+    }
+
+    setChainCreateGroup('链式代理')
+    setChainCreateKernel('auto')
+    setChainCreateOpen(true)
+  }
+
+  const handleSaveChainCreate = async () => {
+    setSavingChainCreate(true)
+    try {
+      const candidate = buildChainImportCandidate(chainCreateForm)
+      const allowed = chainAllowedKernels(chainCreateForm)
+      const nextKernel = chainCreateKernel !== 'auto' && allowed.includes(chainCreateKernel) ? chainCreateKernel : undefined
+      const frontProxy = chainCreateForm.firstMode === 'node'
+        ? proxies.find((item) => item.proxyId === chainCreateForm.firstProxyId)
+        : undefined
+      const landingProxy = proxies.find((item) => {
+        const d = toDirectImportForm(item.proxyName, item.proxyConfig)
+        return d && d.server.trim().toLowerCase() === chainCreateForm.second.server.trim().toLowerCase()
+          && d.port.trim() === chainCreateForm.second.port.trim()
+          && (d.username || '').trim() === (chainCreateForm.second.username || '').trim()
+      })
+      const autoName = frontProxy && landingProxy
+        ? `${frontProxy.proxyName} → ${landingProxy.proxyName}`
+        : candidate.proxyName
+      const finalName = chainCreateForm.proxyName.trim() || autoName
+      const finalGroup = chainCreateGroup.trim() || '链式代理'
+      const newProxy: BrowserProxy = {
+        proxyId: nextProxyID(),
+        proxyName: finalName,
+        proxyConfig: candidate.proxyConfig,
+        preferredKernel: nextKernel,
+        groupName: finalGroup,
+      }
+      await saveProxies([...proxies, newProxy])
+      setChainCreateOpen(false)
+      toast.success(`已新建链式代理「${finalName}」（分组：${finalGroup}）`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '创建链式代理失败')
+    } finally {
+      setSavingChainCreate(false)
+    }
+  }
 
   const handleSaveProxy = async () => {
     if (!editingProxy) return
@@ -348,7 +449,7 @@ export function FishProxyPoolPage() {
                 <th style={{ width: 170 }}>分组 / 来源</th>
                 <th style={{ width: 136 }}>延迟</th>
                 <th style={{ width: 196 }}>出口 IP 健康</th>
-                <th style={{ width: 176, textAlign: 'right' }}>操作</th>
+                <th style={{ width: 232, textAlign: 'right' }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -440,6 +541,15 @@ export function FishProxyPoolPage() {
                         >
                           <PencilSimple size={14} weight="duotone" />编辑
                         </button>
+                        {!builtin && !record.proxyConfig.trim().toLowerCase().startsWith('chain+') ? (
+                          <button
+                            className="bp-btn sm"
+                            type="button"
+                            onClick={() => handleOpenChainCreateFromNode(record)}
+                          >
+                            <ShareNetwork size={14} weight="duotone" />链式
+                          </button>
+                        ) : null}
                         <div className="bp-popover-wrap">
                           <button
                             className="bp-icon-btn sm"
@@ -479,7 +589,8 @@ export function FishProxyPoolPage() {
         </div>
       )}
 
-      <FishProxyImportModal open={importFlow.importModalOpen} groups={groups} proxies={proxies} mode={importFlow.importMode} url={importFlow.importUrl} fetchProxyId={importFlow.importFetchProxyId} resolvedUrl={importFlow.importResolvedUrl} text={importFlow.importText} dns={importFlow.importDnsServers} prefix={importFlow.importNamePrefix} group={importFlow.importGroupName} chainText={importFlow.chainImportText} directText={importFlow.directImportText} chainForm={importFlow.chainImportForm} directForm={importFlow.directImportForm} fetching={importFlow.fetchingImportUrl} parsing={importFlow.parsingImport} canParse={importFlow.canParseImport} onClose={() => importFlow.setImportModalOpen(false)} onParse={importFlow.handleParseImport} onFetchURL={importFlow.handleFetchImportURL} onModeChange={importFlow.handleImportModeChange} onUrlChange={importFlow.handleImportUrlChange} onFetchProxyChange={importFlow.setImportFetchProxyId} onTextChange={importFlow.setImportText} onDnsChange={importFlow.setImportDnsServers} onPrefixChange={importFlow.setImportNamePrefix} onGroupChange={importFlow.setImportGroupName} onChainTextChange={importFlow.setChainImportText} onDirectTextChange={importFlow.setDirectImportText} onApplyChainJSON={importFlow.handleApplyChainJSON} onApplyDirectText={importFlow.handleApplyDirectText} onChainFormChange={(patch) => importFlow.setChainImportForm((current) => ({ ...current, ...patch }))} onChainHopChange={importFlow.updateChainImportHop} onDirectFormChange={(patch) => importFlow.setDirectImportForm((current) => ({ ...current, ...patch }))} onFillChainTemplate={importFlow.handleFillChainTemplate} onCopyChainTemplate={() => void importFlow.handleCopyChainTemplate()} onFillDirectTemplate={importFlow.handleFillDirectTemplate} onCopyDirectTemplate={() => void importFlow.handleCopyDirectTemplate()} />
+      <FishProxyImportModal open={importFlow.importModalOpen} groups={groups} proxies={proxies} mode={importFlow.importMode} url={importFlow.importUrl} fetchProxyId={importFlow.importFetchProxyId} resolvedUrl={importFlow.importResolvedUrl} text={importFlow.importText} dns={importFlow.importDnsServers} prefix={importFlow.importNamePrefix} group={importFlow.importGroupName} directDefaultProtocol={importFlow.importDirectProtocol} chainText={importFlow.chainImportText} directText={importFlow.directImportText} chainForm={importFlow.chainImportForm} directForm={importFlow.directImportForm} fetching={importFlow.fetchingImportUrl} parsing={importFlow.parsingImport} canParse={importFlow.canParseImport} onClose={() => importFlow.setImportModalOpen(false)} onParse={importFlow.handleParseImport} onFetchURL={importFlow.handleFetchImportURL} onModeChange={importFlow.handleImportModeChange} onUrlChange={importFlow.handleImportUrlChange} onFetchProxyChange={importFlow.setImportFetchProxyId} onTextChange={importFlow.setImportText} onDnsChange={importFlow.setImportDnsServers} onPrefixChange={importFlow.setImportNamePrefix} onGroupChange={importFlow.setImportGroupName} onDirectDefaultProtocolChange={importFlow.setImportDirectProtocol} onChainTextChange={importFlow.setChainImportText} onDirectTextChange={importFlow.setDirectImportText} onApplyChainJSON={importFlow.handleApplyChainJSON} onApplyDirectText={importFlow.handleApplyDirectText} onChainFormChange={(patch) => importFlow.setChainImportForm((current) => ({ ...current, ...patch }))} onChainHopChange={importFlow.updateChainImportHop} onDirectFormChange={(patch) => importFlow.setDirectImportForm((current) => ({ ...current, ...patch }))} onFillChainTemplate={importFlow.handleFillChainTemplate} onCopyChainTemplate={() => void importFlow.handleCopyChainTemplate()} onFillDirectTemplate={importFlow.handleFillDirectTemplate} onCopyDirectTemplate={() => void importFlow.handleCopyDirectTemplate()} />
+      <FishProxyChainCreateModal open={chainCreateOpen} saving={savingChainCreate} groups={groups} proxies={proxies} form={chainCreateForm} groupName={chainCreateGroup} preferredKernel={chainCreateKernel} onGroupNameChange={setChainCreateGroup} onKernelChange={setChainCreateKernel} onFormChange={(patch) => setChainCreateForm((current) => ({ ...current, ...patch }))} onHopChange={updateChainCreateHop} onClose={() => setChainCreateOpen(false)} onSave={() => void handleSaveChainCreate()} />
       <FishProxyPreviewModal open={importFlow.previewModalOpen} list={importFlow.previewList} removedCount={importFlow.removedPreviewProxyNames.length} importing={importFlow.importing} onClose={() => importFlow.setPreviewModalOpen(false)} onBack={() => { importFlow.setPreviewModalOpen(false); importFlow.setImportModalOpen(true) }} onConfirm={() => void importFlow.handleConfirmImport()} onRemove={importFlow.handleRemovePreviewProxy} />
       <FishProxyEditModal open={editModalOpen} saving={saving} groups={groups} proxies={proxies.filter((proxy) => proxy.proxyId !== editingProxy?.proxyId)} form={editForm} chainMode={chainEditMode} chainForm={chainEditForm} directMode={directEditMode} directForm={directEditForm} onClose={() => setEditModalOpen(false)} onSave={() => void handleSaveProxy()} onChange={(patch) => setEditForm((current) => ({ ...current, ...patch }))} onChainFormChange={(patch) => setChainEditForm((current) => ({ ...current, ...patch }))} onDirectFormChange={(patch) => setDirectEditForm((current) => ({ ...current, ...patch }))} onChainHopChange={updateChainEditHop} />
       <FishProxyHealthModal open={checks.ipHealthDetailOpen} detail={checks.currentIPHealthDetail} onClose={() => checks.setIPHealthDetailOpen(false)} />

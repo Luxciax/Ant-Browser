@@ -4,6 +4,25 @@ import type { BrowserProxy } from '../../types'
 import type { ChainNodeProtocol, ClashProxy, ImportCandidate, ProxyDisplayInfo } from './helpers.types'
 import { BUILTIN_PROXIES } from './helpers.types'
 import { parseChainProxyConfig, parseChainSocks5Config } from './helpers.chain'
+import { toDirectImportForm } from './helpers.direct'
+
+function findMatchingDirectProxyName(
+  proxies: BrowserProxy[] | undefined,
+  hop: { protocol?: string; server?: string; port?: number; username?: string },
+): string {
+  if (!proxies?.length || !hop.server || !hop.port) return ''
+  const targetServer = hop.server.trim().toLowerCase()
+  const targetPort = String(hop.port)
+  const targetUser = (hop.username || '').trim()
+  const matched = proxies.find((item) => {
+    const direct = toDirectImportForm(item.proxyName, item.proxyConfig)
+    if (!direct) return false
+    return direct.server.trim().toLowerCase() === targetServer
+      && direct.port.trim() === targetPort
+      && (direct.username || '').trim() === targetUser
+  })
+  return matched?.proxyName || ''
+}
 
 export function ensureBuiltinProxies(proxies: BrowserProxy[]): BrowserProxy[] {
   const result = [...proxies]
@@ -15,23 +34,36 @@ export function ensureBuiltinProxies(proxies: BrowserProxy[]): BrowserProxy[] {
   return result
 }
 
-export function parseProxyInfo(proxyConfig: string): { type: string; server: string; port: number } {
+export function parseProxyInfo(proxyConfig: string, proxies?: BrowserProxy[]): { type: string; server: string; port: number } {
   const cfg = proxyConfig.trim()
   if (cfg === 'direct://') return { type: 'direct', server: '-', port: 0 }
 
   const referencedChain = parseChainProxyConfig(cfg)
   if (referencedChain) {
-    const landing = `${referencedChain.landing.server || '-'}:${referencedChain.landing.port || '-'}`
-    return { type: '链式', server: `节点 ${referencedChain.frontProxyId} → ${landing}`, port: referencedChain.landing.port || 0 }
+    const frontProxy = proxies?.find((item) => item.proxyId === referencedChain.frontProxyId)
+    const frontLabel = frontProxy?.proxyName || `节点 ${referencedChain.frontProxyId}`
+    const landingEndpoint = `${referencedChain.landing.server || '-'}:${referencedChain.landing.port || '-'}`
+    const landingName = findMatchingDirectProxyName(proxies, referencedChain.landing)
+    const landingLabel = landingName && !landingName.includes(landingEndpoint)
+      ? `${landingName} (${landingEndpoint})`
+      : (landingName || landingEndpoint)
+    return { type: '链式', server: `${frontLabel} → ${landingLabel}`, port: 0 }
   }
 
   const chain = parseChainSocks5Config(cfg)
   if (chain) {
-    const firstHop = chain.first.proxyConfig
+    const firstMatchedName = chain.first.proxyConfig
+      ? proxies?.find((item) => item.proxyConfig.trim() === chain.first.proxyConfig?.trim())?.proxyName || ''
+      : findMatchingDirectProxyName(proxies, chain.first)
+    const firstHop = firstMatchedName || (chain.first.proxyConfig
       ? (chain.first.proxyConfig.match(/^([a-zA-Z0-9+.-]+):\/\//)?.[1]?.toUpperCase() || 'NODE')
-      : `${chain.first.server || '-'}:${chain.first.port || '-'}`
-    const secondHop = `${chain.second.server || '-'}:${chain.second.port || '-'}`
-    return { type: '链式', server: `${firstHop} → ${secondHop}`, port: chain.second.port || 0 }
+      : `${chain.first.server || '-'}:${chain.first.port || '-'}`)
+    const secondEndpoint = `${chain.second.server || '-'}:${chain.second.port || '-'}`
+    const secondMatchedName = findMatchingDirectProxyName(proxies, chain.second)
+    const secondHop = secondMatchedName && !secondMatchedName.includes(secondEndpoint)
+      ? `${secondMatchedName} (${secondEndpoint})`
+      : (secondMatchedName || secondEndpoint)
+    return { type: '链式', server: `${firstHop} → ${secondHop}`, port: 0 }
   }
 
   const urlMatch = cfg.match(/^([a-zA-Z0-9+\-]+):\/\//)
@@ -65,7 +97,7 @@ export function detectProxyNodeProtocol(proxyConfig: string): ChainNodeProtocol 
 
 export function toDisplayList(proxies: BrowserProxy[]): ProxyDisplayInfo[] {
   return proxies.map((proxy) => {
-    const info = parseProxyInfo(proxy.proxyConfig)
+    const info = parseProxyInfo(proxy.proxyConfig, proxies)
     return {
       proxyId: proxy.proxyId,
       proxyName: proxy.proxyName,

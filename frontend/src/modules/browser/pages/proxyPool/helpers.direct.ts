@@ -6,6 +6,9 @@ function normalizeDirectProxyConfig(raw: string): string {
   if (/^socket:\/\//i.test(trimmed)) {
     return trimmed.replace(/^socket:\/\//i, 'socks5://')
   }
+  if (/^socks5h:\/\//i.test(trimmed)) {
+    return trimmed.replace(/^socks5h:\/\//i, 'socks5://')
+  }
   if (/^socks:\/\//i.test(trimmed)) {
     return trimmed.replace(/^socks:\/\//i, 'socks5://')
   }
@@ -48,40 +51,188 @@ function normalizeDirectProtocol(raw: unknown): DirectImportForm['protocol'] {
   throw new Error('protocol 仅支持 http / https / socks5')
 }
 
-export function parseDirectProxyURL(raw: string): DirectImportForm {
+function parsePortNumber(rawPort: string): number | null {
+  if (!/^\d+$/.test(rawPort)) return null
+  const port = Number(rawPort)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
+  return port
+}
+
+function splitHostAndRest(raw: string): { host: string; rest: string } | null {
+  const text = raw.trim()
+  if (!text) return null
+  if (text.startsWith('[')) {
+    const end = text.indexOf(']')
+    if (end <= 1) return null
+    const host = text.slice(1, end).trim()
+    const after = text.slice(end + 1)
+    if (!after.startsWith(':')) return null
+    return { host, rest: after.slice(1) }
+  }
+  const idx = text.indexOf(':')
+  if (idx <= 0) return null
+  return { host: text.slice(0, idx).trim(), rest: text.slice(idx + 1) }
+}
+
+function parseColonDelimitedDirectProxy(
+  rawBody: string,
+  protocol: DirectImportForm['protocol'],
+  remarkName: string,
+): DirectImportForm | null {
+  const split = splitHostAndRest(rawBody)
+  if (!split || !split.host || /\s/.test(split.host)) return null
+
+  const firstColon = split.rest.indexOf(':')
+  if (firstColon < 0) {
+    const port = parsePortNumber(split.rest.trim())
+    if (!port) return null
+    return {
+      proxyName: remarkName,
+      protocol,
+      server: split.host,
+      port: String(port),
+      username: '',
+      password: '',
+    }
+  }
+
+  const portStr = split.rest.slice(0, firstColon).trim()
+  const port = parsePortNumber(portStr)
+  if (!port) return null
+
+  const credRest = split.rest.slice(firstColon + 1)
+  const credColon = credRest.indexOf(':')
+  if (credColon < 0) {
+    const username = credRest.trim()
+    if (!username) return null
+    return {
+      proxyName: remarkName,
+      protocol,
+      server: split.host,
+      port: String(port),
+      username,
+      password: '',
+    }
+  }
+
+  const username = credRest.slice(0, credColon).trim()
+  const password = credRest.slice(credColon + 1)
+  if (!username) return null
+
+  return {
+    proxyName: remarkName,
+    protocol,
+    server: split.host,
+    port: String(port),
+    username,
+    password,
+  }
+}
+
+export function parseDirectProxyURL(
+  raw: string,
+  defaultProtocol: DirectImportForm['protocol'] = 'socks5',
+): DirectImportForm {
   const normalized = normalizeDirectProxyConfig(raw)
   if (!normalized) {
     throw new Error('请输入标准代理地址')
   }
-  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(normalized)) {
-    throw new Error('单行文本需要包含协议头，需要包含协议头')
+
+  let remarkName = ''
+  let working = normalized
+  const hashIdx = working.indexOf('#')
+  if (hashIdx >= 0) {
+    const rawHash = working.slice(hashIdx + 1).trim()
+    if (rawHash) {
+      try {
+        remarkName = decodeURIComponent(rawHash)
+      } catch {
+        remarkName = rawHash
+      }
+    }
+    working = working.slice(0, hashIdx).trim()
   }
 
-  let parsedURL: URL
+  const schemeMatch = working.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(.*)$/)
+  if (schemeMatch) {
+    const protocol = normalizeDirectProtocol(schemeMatch[1])
+    const body = schemeMatch[2].replace(/\/+$/, '')
+
+    // 支持 scheme://host:port:user:pass 写法（无 @ 时）
+    if (!body.includes('@')) {
+      const colonParsed = parseColonDelimitedDirectProxy(body, protocol, remarkName)
+      if (colonParsed) {
+        return colonParsed
+      }
+    }
+
+    let parsedURL: URL
+    try {
+      parsedURL = new URL(`${protocol}://${body}`)
+    } catch {
+      throw new Error('单行代理文本格式无效')
+    }
+
+    const server = parsedURL.hostname.replace(/^\[(.*)\]$/, '$1').trim()
+    if (!server) {
+      throw new Error('代理地址缺少主机名')
+    }
+
+    const port = Number(parsedURL.port)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error('代理地址缺少有效端口')
+    }
+
+    return {
+      proxyName: remarkName,
+      protocol,
+      server,
+      port: String(port),
+      username: parsedURL.username ? decodeURIComponent(parsedURL.username) : '',
+      password: parsedURL.password ? decodeURIComponent(parsedURL.password) : '',
+    }
+  }
+
+  // 无协议头：支持 user:pass@host:port
+  if (working.includes('@')) {
+    let parsedURL: URL
+    try {
+      parsedURL = new URL(`${defaultProtocol}://${working}`)
+    } catch {
+      throw new Error('单行代理文本格式无效')
+    }
+    const server = parsedURL.hostname.replace(/^\[(.*)\]$/, '$1').trim()
+    const port = Number(parsedURL.port)
+    if (!server || !Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error('代理地址缺少有效主机名或端口')
+    }
+    return {
+      proxyName: remarkName,
+      protocol: defaultProtocol,
+      server,
+      port: String(port),
+      username: parsedURL.username ? decodeURIComponent(parsedURL.username) : '',
+      password: parsedURL.password ? decodeURIComponent(parsedURL.password) : '',
+    }
+  }
+
+  // 无协议头：支持 host:port:user:pass 或 host:port
+  const colonParsed = parseColonDelimitedDirectProxy(working, defaultProtocol, remarkName)
+  if (colonParsed) {
+    return colonParsed
+  }
+
+  throw new Error('无法识别该代理格式，支持 http(s)/socks5://URL、host:port:user:pass、user:pass@host:port 或 host:port')
+}
+
+export function tryParseDirectProxyLine(
+  raw: string,
+  defaultProtocol: DirectImportForm['protocol'] = 'socks5',
+): DirectImportForm | null {
   try {
-    parsedURL = new URL(normalized)
+    return parseDirectProxyURL(raw, defaultProtocol)
   } catch {
-    throw new Error('单行代理文本格式无效')
-  }
-
-  const protocol = normalizeDirectProtocol(parsedURL.protocol.replace(/:$/, ''))
-  const server = parsedURL.hostname.replace(/^\[(.*)\]$/, '$1').trim()
-  if (!server) {
-    throw new Error('代理地址缺少主机名')
-  }
-
-  const port = Number(parsedURL.port)
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('代理地址缺少有效端口')
-  }
-
-  return {
-    proxyName: '',
-    protocol,
-    server,
-    port: String(port),
-    username: parsedURL.username ? decodeURIComponent(parsedURL.username) : '',
-    password: parsedURL.password ? decodeURIComponent(parsedURL.password) : '',
+    return null
   }
 }
 
@@ -155,12 +306,16 @@ interface ParsedDirectImportItem {
   groupName: string
 }
 
-function parseDirectImportObject(payload: Record<string, unknown>, fallbackGroupName: string): ParsedDirectImportItem {
+function parseDirectImportObject(
+  payload: Record<string, unknown>,
+  fallbackGroupName: string,
+  defaultProtocol: DirectImportForm['protocol'],
+): ParsedDirectImportItem {
   const proxyName = String(payload.name ?? payload.proxyName ?? '').trim()
   const groupName = String(payload.group ?? payload.groupName ?? fallbackGroupName).trim()
   const proxyURL = String(payload.url ?? payload.proxyUrl ?? payload.proxy ?? payload.proxyConfig ?? '').trim()
   if (proxyURL) {
-    const parsedForm = parseDirectProxyURL(proxyURL)
+    const parsedForm = parseDirectProxyURL(proxyURL, defaultProtocol)
     return {
       form: {
         ...parsedForm,
@@ -170,7 +325,8 @@ function parseDirectImportObject(payload: Record<string, unknown>, fallbackGroup
     }
   }
 
-  const protocol = normalizeDirectProtocol(payload.protocol ?? payload.scheme)
+  const rawProtocol = payload.protocol ?? payload.scheme
+  const protocol = rawProtocol ? normalizeDirectProtocol(rawProtocol) : defaultProtocol
   const server = String(payload.server ?? payload.host ?? '').trim()
   if (!server) {
     throw new Error('JSON 缺少 server')
@@ -200,7 +356,10 @@ function parseDirectImportObject(payload: Record<string, unknown>, fallbackGroup
   }
 }
 
-function parseDirectImportItems(raw: string): { items: ParsedDirectImportItem[]; defaultGroupName: string } {
+function parseDirectImportItems(
+  raw: string,
+  defaultProtocol: DirectImportForm['protocol'] = 'socks5',
+): { items: ParsedDirectImportItem[]; defaultGroupName: string } {
   const text = raw.trim()
   if (!text) {
     throw new Error('请输入 HTTP / SOCKS5 文本')
@@ -237,14 +396,14 @@ function parseDirectImportItems(raw: string): { items: ParsedDirectImportItem[];
     const items = sources.map((item, index) => {
       if (typeof item === 'string') {
         return {
-          form: parseDirectProxyURL(item),
+          form: parseDirectProxyURL(item, defaultProtocol),
           groupName: defaultGroupName,
         }
       }
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
         throw new Error(`第 ${index + 1} 项格式无效`)
       }
-      return parseDirectImportObject(item as Record<string, unknown>, defaultGroupName)
+      return parseDirectImportObject(item as Record<string, unknown>, defaultGroupName, defaultProtocol)
     })
 
     if (items.length === 0) {
@@ -263,28 +422,39 @@ function parseDirectImportItems(raw: string): { items: ParsedDirectImportItem[];
 
   return {
     items: lines.map((line) => ({
-      form: parseDirectProxyURL(line),
+      form: parseDirectProxyURL(line, defaultProtocol),
       groupName: '',
     })),
     defaultGroupName: '',
   }
 }
 
-export function parseDirectImportText(raw: string): { form: DirectImportForm; groupName: string } {
-  const { items } = parseDirectImportItems(raw)
+export function parseDirectImportText(
+  raw: string,
+  defaultProtocol: DirectImportForm['protocol'] = 'socks5',
+): { form: DirectImportForm; groupName: string } {
+  const { items } = parseDirectImportItems(raw, defaultProtocol)
   if (items.length !== 1) {
     throw new Error('检测到多条代理，请直接点击解析进行批量导入')
   }
   return items[0]
 }
 
-export function buildDirectImportCandidatesFromText(raw: string): { candidates: ImportCandidate[]; defaultGroupName: string } {
-  const { items, defaultGroupName } = parseDirectImportItems(raw)
+export function buildDirectImportCandidatesFromText(
+  raw: string,
+  defaultProtocol: DirectImportForm['protocol'] = 'socks5',
+  prefix = '',
+): { candidates: ImportCandidate[]; defaultGroupName: string } {
+  const { items, defaultGroupName } = parseDirectImportItems(raw, defaultProtocol)
   return {
-    candidates: items.map((item) => ({
-      ...buildDirectImportCandidate(item.form),
-      groupName: item.groupName,
-    })),
+    candidates: items.map((item) => {
+      const candidate = buildDirectImportCandidate(item.form)
+      return {
+        ...candidate,
+        proxyName: prefix ? `${prefix}-${candidate.proxyName}` : candidate.proxyName,
+        groupName: item.groupName,
+      }
+    }),
     defaultGroupName,
   }
 }
