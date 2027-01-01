@@ -137,6 +137,7 @@ func (a *App) startBrowserProfileWithPlan(ctx context.Context, input browserStar
 				logger.F("args", strings.Join(diagnosticLaunchArgs(plan.args), " ")),
 			)
 			a.emitBrowserInstanceStarted(profile, false)
+			a.startBrowserIPGeoGuard(input.ProfileID, stableDebugPort, plan.effectiveProxy)
 
 			cleanup := memoryLimitCleanup
 			memoryLimitCleanup = nil
