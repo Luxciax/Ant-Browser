@@ -1,5 +1,13 @@
 /* 方案 B+ · 64px 极细图标侧栏 + 8 套暖冷配色 + 触感卡片工作台 */
 
+:root {
+  --z-topbar: 30;
+  --z-rail: 40;
+  --z-popover: 60;
+  --z-modal: 200;
+  --z-toast: 300;
+}
+
 .bp-app {
   min-height: 100vh;
   display: grid;
@@ -25,7 +33,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  z-index: 50;
+  z-index: var(--z-rail);
 }
 
 .bp-brand-orb {
@@ -452,11 +460,11 @@
 }
 
 .bp-primary-btn {
-  height: 33px;
+  height: 34px;
   padding: 0 14px;
   border-radius: 10px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--color-text-inverse, #ffffff);
   font-size: 12.5px;
   font-weight: 630;
   display: inline-flex;
@@ -471,7 +479,7 @@
 }
 
 html[data-theme="dark"] .bp-primary-btn {
-  color: #141312;
+  color: var(--color-text-inverse, #141312);
 }
 
 /* Theme Popover */
@@ -485,7 +493,7 @@ html[data-theme="dark"] .bp-primary-btn {
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
-  z-index: 140;
+  z-index: var(--z-popover);
   display: grid;
   gap: 12px;
 }
@@ -743,12 +751,12 @@ html[data-theme="dark"] .bp-primary-btn {
 .bp-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--color-text-inverse, #ffffff);
   box-shadow: none;
 }
 
 html[data-theme="dark"] .bp-btn.primary {
-  color: #141312;
+  color: var(--color-text-inverse, #141312);
 }
 
 .bp-btn.primary:hover {
@@ -1483,38 +1491,83 @@ html[data-theme="dark"] .bp-btn.primary {
 
 .fish-ui .fish-btn,
 .fish-ui .fish-icon-btn,
+.fish-ui .fish-mini-btn,
+.fish-ui .ui-v2-btn,
+.ui-v2 .ui-v2-btn {
+  height: 34px;
+  min-height: 34px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
 .fish-ui .fish-mini-btn {
+  height: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.fish-ui .fish-btn:hover,
+.fish-ui .fish-icon-btn:hover,
+.fish-ui .fish-mini-btn:hover,
+.fish-ui .ui-v2-btn:hover,
+.ui-v2 .ui-v2-btn:hover {
+  background: var(--surface-soft);
+}
+
+.fish-ui .fish-btn.primary,
+.fish-ui .fish-primary-btn,
+.fish-ui .ui-v2-btn.primary,
+.ui-v2 .ui-v2-btn.primary,
+.ui-v2 .ui-v2-primary-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-text-inverse, #ffffff);
+}
+
+html[data-theme="dark"] .fish-ui .fish-btn.primary,
+html[data-theme="dark"] .fish-ui .fish-primary-btn,
+html[data-theme="dark"] .fish-ui .ui-v2-btn.primary,
+html[data-theme="dark"] .ui-v2 .ui-v2-btn.primary,
+html[data-theme="dark"] .ui-v2 .ui-v2-primary-btn {
+  color: var(--color-text-inverse, #141312);
+}
+
+.fish-ui .fish-search,
+.fish-ui .fish-input,
+.fish-ui .fish-select {
+  height: 34px;
+  min-height: 34px;
   border-radius: 10px;
   background: var(--surface);
   border-color: var(--line-strong);
   color: var(--text);
 }
 
-.fish-ui .fish-btn:hover,
-.fish-ui .fish-icon-btn:hover,
-.fish-ui .fish-mini-btn:hover {
-  background: var(--surface-soft);
-}
-
-.fish-ui .fish-btn.primary,
-.fish-ui .fish-primary-btn {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-html[data-theme="dark"] .fish-ui .fish-btn.primary,
-html[data-theme="dark"] .fish-ui .fish-primary-btn {
-  color: #141312;
-}
-
-.fish-ui .fish-search,
-.fish-ui .fish-input,
-.fish-ui .fish-select,
 .fish-ui .fish-textarea {
+  border-radius: 10px;
   background: var(--surface);
   border-color: var(--line-strong);
   color: var(--text);
+}
+
+/* 统一弹窗层级高于侧栏浮层与 Tooltip */
+.fish-ui .fish-modal-backdrop,
+.fish-ui .ui-v2-backdrop,
+.ui-v2 .ui-v2-backdrop {
+  z-index: var(--z-modal);
+}
+
+.fish-ui .fish-modal,
+.fish-ui .ui-v2-modal,
+.ui-v2 .ui-v2-modal {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
 }
 
 .fish-ui .fish-menu,

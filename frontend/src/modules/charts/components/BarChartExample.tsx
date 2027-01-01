@@ -36,7 +36,7 @@ export function BarChartExample() {
           wrapperStyle={{ color: 'var(--color-text-primary)' }}
         />
         <Bar dataKey="产品A" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="产品B" fill="#82ca9d" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="产品B" fill="var(--sage, #2e7d5b)" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

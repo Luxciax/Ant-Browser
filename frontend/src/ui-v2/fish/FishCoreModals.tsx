@@ -29,7 +29,7 @@ export function FishCoreSettingsModal({ open, form, saving, setForm, onClose, on
   onClose: () => void
   onSave: () => void
 }) {
-  return <FishModal open={open} title="编辑全局浏览器基线" onClose={onClose} extraWide footer={<><button className="fish-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="fish-btn primary" type="button" disabled={saving} onClick={onSave}>{saving ? '保存中' : '保存基线'}</button></>}>
+  return <FishModal open={open} title="编辑全局浏览器基线" onClose={onClose} extraWide footer={<><button className="bp-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="bp-btn primary" type="button" disabled={saving} onClick={onSave}>{saving ? '保存中' : '保存基线'}</button></>}>
     <div className="fish-core-modal-stack">
       <label className="fish-field"><span>用户数据根目录</span><input className="fish-input" value={form.userDataRoot} onChange={(event) => setForm((current) => ({ ...current, userDataRoot: event.target.value }))} placeholder="例如：data" /></label>
       <div className="fish-form-grid two">
@@ -62,7 +62,7 @@ export function FishCoreEditModal({ open, editing, form, saving, validating, val
   onClose: () => void
   onSave: () => void
 }) {
-  return <FishModal open={open} title={editing ? '编辑 Chrome 内核' : '新增 Chrome 内核'} onClose={onClose} wide footer={<><button className="fish-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="fish-btn primary" type="button" disabled={saving} onClick={onSave}>{saving ? '保存中' : editing ? '保存修改' : '添加内核'}</button></>}>
+  return <FishModal open={open} title={editing ? '编辑 Chrome 内核' : '新增 Chrome 内核'} onClose={onClose} wide footer={<><button className="bp-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="bp-btn primary" type="button" disabled={saving} onClick={onSave}>{saving ? '保存中' : editing ? '保存修改' : '添加内核'}</button></>}>
     <div className="fish-core-modal-stack">
       <div className="fish-field">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -72,7 +72,6 @@ export function FishCoreEditModal({ open, editing, form, saving, validating, val
             type="button"
             disabled={saving || detectingBackend || !form.corePath.trim()}
             onClick={onDetectBackend}
-            style={{ height: 26, padding: '0 8px', border: '1px solid var(--line)', borderRadius: 7 }}
           >
             <Scan size={13} weight="duotone" />
             {detectingBackend ? '检测中…' : '自动检测所属'}
@@ -112,7 +111,7 @@ export function FishCoreDownloadModal({ open, form, progress, recommendation, re
     if (downloading) { toast.warning('正在下载中，请稍候…'); return }
     onClose(); setProgress(null)
   }
-  return <FishModal open={open} title={isRedownload ? '重新下载内核' : '下载 Chrome 内核'} onClose={requestClose} wide footer={<><button className="fish-btn" type="button" disabled={downloading} onClick={requestClose}>{isError ? '关闭' : '取消'}</button><button className="fish-btn primary" type="button" disabled={downloading} onClick={onStart}><DownloadSimple size={15} weight="duotone" />{downloading ? '下载中' : isError ? '重试下载' : isRedownload ? '开始重新下载' : '开始下载'}</button></>}>
+  return <FishModal open={open} title={isRedownload ? '重新下载内核' : '下载 Chrome 内核'} onClose={requestClose} wide footer={<><button className="bp-btn" type="button" disabled={downloading} onClick={requestClose}>{isError ? '关闭' : '取消'}</button><button className="bp-btn primary" type="button" disabled={downloading} onClick={onStart}><DownloadSimple size={15} weight="duotone" />{downloading ? '下载中' : isError ? '重试下载' : isRedownload ? '开始重新下载' : '开始下载'}</button></>}>
     <div className="fish-core-modal-stack"><label className="block text-sm">下载来源<select aria-label="下载来源" className="block w-full border rounded-lg p-2 mt-1 bg-[var(--color-bg-surface)]" disabled={downloading || recommendationLoading} value={form.provider || 'fingerprint-chromium'} onChange={event => {
           const provider = event.target.value as 'fingerprint-chromium' | 'clearcote'
           setForm(current => ({ ...current, provider, url: '' }))

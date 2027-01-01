@@ -8,7 +8,7 @@ const data = [
   { name: '分类E', value: 100 },
 ];
 
-const COLORS = ['#8884d8', '#83a6ed', '#8dd1e1', '#82ca9d', '#a4de6c'];
+const COLORS = ['var(--accent)', 'var(--blue, #3b82f6)', 'var(--teal, #14b8a6)', 'var(--sage, #2e7d5b)', 'var(--green, #22c55e)'];
 
 export function PieChartExample() {
   return (
@@ -20,7 +20,7 @@ export function PieChartExample() {
           cy="50%"
           labelLine={true}
           outerRadius={80}
-          fill="#8884d8"
+          fill="var(--accent)"
           dataKey="value"
           label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
         >

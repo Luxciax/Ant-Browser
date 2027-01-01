@@ -68,7 +68,7 @@ export function FishBrowserCopyPage() {
     } finally { setSaving(false) }
   }
 
-  if (loading) return <div className="fish-content"><div className="fish-empty"><strong>正在读取实例</strong><span>准备复制来源与默认选项。</span></div></div>
+  if (loading) return <div className="bp-content"><div className="bp-empty"><strong>正在读取实例</strong><span>准备复制来源与默认选项。</span></div></div>
 
   return (
     <div className="bp-content">

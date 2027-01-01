@@ -299,8 +299,8 @@ export function FishAutomationPage() {
               </div>
             </div>
             <div className="fish-modal-foot">
-              <button className="fish-btn" type="button" onClick={() => setCreateOpen(false)}>取消</button>
-              <button className="fish-btn primary" type="button" disabled={busy} onClick={() => void create()}>
+              <button className="bp-btn" type="button" onClick={() => setCreateOpen(false)}>取消</button>
+              <button className="bp-btn primary" type="button" disabled={busy} onClick={() => void create()}>
                 {busy ? '创建中' : '创建并编辑'}
               </button>
             </div>

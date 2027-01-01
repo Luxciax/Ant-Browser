@@ -54,13 +54,13 @@ export function Modal({
   if (!mounted) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center">
       <div
         className={`modal-backdrop absolute inset-0 ${closing ? 'animate-modal-backdrop-out' : 'animate-modal-backdrop-in'}`}
       />
 
       <div
-        className={`modal-surface relative flex max-h-[90vh] w-full flex-col rounded-xl bg-[var(--color-bg-elevated)] shadow-2xl ${closing ? 'animate-modal-out' : 'animate-modal-in'}`}
+        className={`modal-surface relative flex max-h-[90vh] w-full flex-col rounded-2xl bg-[var(--color-bg-elevated)] shadow-2xl ${closing ? 'animate-modal-out' : 'animate-modal-in'}`}
         style={{ width, maxWidth: '90vw' }}
         onClick={(e) => e.stopPropagation()}
       >

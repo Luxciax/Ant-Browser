@@ -72,9 +72,9 @@ export function FishKeywordsModal({ profile, onClose, onChanged }: ProfileModalP
               </div>
             ))}
           </div>
-          <button className="ui-v2-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={15} weight="bold" />添加账号</button>
+          <button className="bp-btn" type="button" onClick={() => setItems((current) => [...current, ''])}><Plus size={15} weight="bold" />添加账号</button>
         </div>
-        <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="ui-v2-btn primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
+        <div className="ui-v2-modal-foot"><button className="bp-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="bp-btn primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
       </div>
     </div>
   )
@@ -130,9 +130,9 @@ export function FishLaunchCodeModal({ profile, onClose, onChanged }: ProfileModa
         <div className="ui-v2-modal-body">
           <p className="ui-v2-modal-note">Quick Launch 和自动化入口会使用该 Code 定位实例。修改后请同步更新外部脚本。</p>
           <div className="ui-v2-field"><label>当前 Code</label><div className="ui-v2-inline-field"><input className="ui-v2-input ui-v2-code" value={value} onChange={(event) => setValue(event.target.value.toUpperCase())} placeholder="例如 WORK_01" /><button className="ui-v2-icon-btn" type="button" title="复制" onClick={() => void copy()}><Copy size={15} weight="regular" /></button></div></div>
-          <button className="ui-v2-btn" type="button" disabled={busy} onClick={() => void regenerate()}><ArrowsClockwise size={15} weight="regular" />重新生成</button>
+          <button className="bp-btn" type="button" disabled={busy} onClick={() => void regenerate()}><ArrowsClockwise size={15} weight="regular" />重新生成</button>
         </div>
-        <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={busy} onClick={onClose}>关闭</button><button className="ui-v2-btn primary" type="button" disabled={busy} onClick={() => void save()}>{busy ? '处理中' : '应用 Code'}</button></div>
+        <div className="ui-v2-modal-foot"><button className="bp-btn" type="button" disabled={busy} onClick={onClose}>关闭</button><button className="bp-btn primary" type="button" disabled={busy} onClick={() => void save()}>{busy ? '处理中' : '应用 Code'}</button></div>
       </div>
     </div>
   )
@@ -191,7 +191,7 @@ export function FishProfileExtensionsModal({ profile, onClose }: Omit<ProfileMod
             </div>
           )}
         </div>
-        <div className="ui-v2-modal-foot"><button className="ui-v2-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="ui-v2-btn primary" type="button" disabled={loading || saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
+        <div className="ui-v2-modal-foot"><button className="bp-btn" type="button" disabled={saving} onClick={onClose}>取消</button><button className="bp-btn primary" type="button" disabled={loading || saving} onClick={() => void save()}>{saving ? '保存中' : '保存'}</button></div>
       </div>
     </div>
   )
@@ -291,9 +291,9 @@ export function FishTrashModal({ onClose, onChanged }: FishTrashProps) {
       <div className="ui-v2-modal xwide" onClick={(event) => event.stopPropagation()}>
         <div className="ui-v2-modal-head"><strong>实例回收站</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
-          {loading ? <div className="ui-v2-empty compact"><strong>正在加载回收站</strong></div> : profiles.length === 0 ? <div className="ui-v2-empty compact"><strong>回收站为空</strong><span>被删除的实例会在这里保留 3 天。</span></div> : <div className="ui-v2-trash-list">{profiles.map((profile) => <div className="ui-v2-trash-row" key={profile.profileId}><div><strong>{profile.profileName || '未命名实例'}</strong><span>删除：{formatTime(profile.deletedAt)} · 自动清理：{formatExpire(profile.deletedAt)}</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => void restore(profile)}><ArrowClockwise size={15} weight="regular" />恢复</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(profile)}><Trash size={15} weight="regular" />彻底删除</button></div>)}</div>}
+          {loading ? <div className="ui-v2-empty compact"><strong>正在加载回收站</strong></div> : profiles.length === 0 ? <div className="ui-v2-empty compact"><strong>回收站为空</strong><span>被删除的实例会在这里保留 3 天。</span></div> : <div className="ui-v2-trash-list">{profiles.map((profile) => <div className="ui-v2-trash-row" key={profile.profileId}><div><strong>{profile.profileName || '未命名实例'}</strong><span>删除：{formatTime(profile.deletedAt)} · 自动清理：{formatExpire(profile.deletedAt)}</span></div><button className="bp-btn" type="button" disabled={!!busyId} onClick={() => void restore(profile)}><ArrowClockwise size={15} weight="regular" />恢复</button><button className="bp-btn danger" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(profile)}><Trash size={15} weight="regular" />彻底删除</button></div>)}</div>}
         </div>
-        {permanentCandidate ? <div className="ui-v2-danger-panel"><Warning size={17} weight="duotone" /><div><strong>彻底删除「{permanentCandidate.profileName}」？</strong><span>配置、用户数据、快照、快捷码和插件绑定都会删除，无法恢复。</span></div><button className="ui-v2-btn" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(null)}>取消</button><button className="ui-v2-btn danger" type="button" disabled={!!busyId} onClick={() => void permanentDelete()}>确认彻底删除</button></div> : null}
+        {permanentCandidate ? <div className="ui-v2-danger-panel"><Warning size={17} weight="duotone" /><div><strong>彻底删除「{permanentCandidate.profileName}」？</strong><span>配置、用户数据、快照、快捷码和插件绑定都会删除，无法恢复。</span></div><button className="bp-btn" type="button" disabled={!!busyId} onClick={() => setPermanentCandidate(null)}>取消</button><button className="bp-btn danger" type="button" disabled={!!busyId} onClick={() => void permanentDelete()}>确认彻底删除</button></div> : null}
       </div>
     </div>
   )
@@ -339,8 +339,8 @@ export function FishBackupModal({ selectedProfiles, runningCount, onClose }: Fis
         <div className="ui-v2-modal-head"><strong>备份与恢复</strong><span className="ui-v2-spacer" /><button className="ui-v2-mini-icon" type="button" disabled={busy} onClick={onClose}><X size={15} weight="bold" /></button></div>
         <div className="ui-v2-modal-body">
           <div className="ui-v2-backup-grid">
-            <div><strong>导出选中实例</strong><span>当前选择 {selectedProfiles.length} 个实例及其浏览器用户数据。</span><button className="ui-v2-btn" type="button" disabled={busy || selectedProfiles.length === 0} onClick={() => void exportSelected()}><DownloadSimple size={15} weight="regular" />{mode === 'selected' ? '导出中' : '导出选中'}</button></div>
-            <div><strong>完整备份中心</strong><span>全量备份、恢复、本地目录、OpenList、S3 和定时任务统一由最新备份中心管理。</span><button className="ui-v2-btn primary" type="button" disabled={busy} onClick={openBackupCenter}>打开备份中心</button></div>
+            <div><strong>导出选中实例</strong><span>当前选择 {selectedProfiles.length} 个实例及其浏览器用户数据。</span><button className="bp-btn" type="button" disabled={busy || selectedProfiles.length === 0} onClick={() => void exportSelected()}><DownloadSimple size={15} weight="regular" />{mode === 'selected' ? '导出中' : '导出选中'}</button></div>
+            <div><strong>完整备份中心</strong><span>全量备份、恢复、本地目录、OpenList、S3 和定时任务统一由最新备份中心管理。</span><button className="bp-btn primary" type="button" disabled={busy} onClick={openBackupCenter}>打开备份中心</button></div>
           </div>
           {runningCount > 0 ? <div className="ui-v2-warning-panel"><Warning size={17} weight="duotone" /><span>当前有 {runningCount} 个实例运行中。完整备份前建议先停止实例，避免浏览器数据尚未落盘。</span></div> : null}
         </div>

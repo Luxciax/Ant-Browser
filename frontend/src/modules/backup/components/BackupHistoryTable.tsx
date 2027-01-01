@@ -985,7 +985,7 @@ export function BackupHistoryTable({
               disabled={busy !== 'none' || pendingRestoreItem !== null || restoreConfirming || profileImportPreview !== null || profileImportBusy || openingLocationId !== ''}
               className={`flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors duration-200 disabled:cursor-wait disabled:opacity-60 ${
                 filter === filterItem.key
-                  ? '!bg-[#0f172a] !text-white shadow-sm [-webkit-text-fill-color:#ffffff]'
+                  ? '!bg-[var(--accent)] !text-[var(--color-text-inverse)] shadow-sm'
                   : 'bg-transparent text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)]'
               }`}
             >

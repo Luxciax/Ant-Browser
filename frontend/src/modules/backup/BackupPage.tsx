@@ -511,7 +511,7 @@ export function BackupPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }} aria-label="备份操作">
             <button
               type="button"
-              className="bp-btn sm primary"
+              className="bp-btn primary"
               onClick={() => {
                 setPendingProfileIds([])
                 setBackupScopeModalOpen(true)
@@ -524,7 +524,7 @@ export function BackupPage() {
             </button>
             <button
               type="button"
-              className="bp-btn sm"
+              className="bp-btn"
               onClick={() => {
                 setImportProgress(null)
                 setImportModalOpen(true)
@@ -537,7 +537,7 @@ export function BackupPage() {
             </button>
             <button
               type="button"
-              className="bp-btn sm"
+              className="bp-btn"
               onClick={() => {
                 openListConfigurationCompletedRef.current = false
                 setPendingBackupTypes(null)
@@ -551,7 +551,7 @@ export function BackupPage() {
             </button>
             <button
               type="button"
-              className="bp-btn sm"
+              className="bp-btn"
               onClick={() => setScheduledBackupModalOpen(true)}
               disabled={remoteBackupBusy || actionLoading !== 'none'}
               title="设置 OpenList 定时备份"

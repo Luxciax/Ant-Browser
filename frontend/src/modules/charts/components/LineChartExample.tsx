@@ -43,7 +43,7 @@ export function LineChartExample() {
         <Line 
           type="monotone" 
           dataKey="用户数" 
-          stroke="#82ca9d" 
+          stroke="var(--sage, #2e7d5b)" 
           strokeWidth={2}
           activeDot={{ r: 6 }}
         />
