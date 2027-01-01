@@ -138,17 +138,30 @@ export function parseDirectProxyURL(
     throw new Error('请输入标准代理地址')
   }
 
+  const safeDecode = (value: string): string => {
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return value
+    }
+  }
+  const defaultPortFor = (proto: DirectImportForm['protocol']): number | null => {
+    if (proto === 'http') return 80
+    if (proto === 'https') return 443
+    return null
+  }
+
   let remarkName = ''
   let working = normalized
-  const hashIdx = working.indexOf('#')
+  // 仅在主机/端口段之后切分 #remark，避免破坏密码中的 #
+  const atIdx = working.lastIndexOf('@')
+  const schemeSepIdx = working.indexOf('://')
+  const searchStart = atIdx >= 0 ? atIdx + 1 : (schemeSepIdx >= 0 ? schemeSepIdx + 3 : 0)
+  const hashIdx = working.indexOf('#', searchStart)
   if (hashIdx >= 0) {
     const rawHash = working.slice(hashIdx + 1).trim()
     if (rawHash) {
-      try {
-        remarkName = decodeURIComponent(rawHash)
-      } catch {
-        remarkName = rawHash
-      }
+      remarkName = safeDecode(rawHash)
     }
     working = working.slice(0, hashIdx).trim()
   }
@@ -178,7 +191,7 @@ export function parseDirectProxyURL(
       throw new Error('代理地址缺少主机名')
     }
 
-    const port = Number(parsedURL.port)
+    const port = parsedURL.port ? Number(parsedURL.port) : (defaultPortFor(protocol) ?? NaN)
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error('代理地址缺少有效端口')
     }
@@ -188,8 +201,8 @@ export function parseDirectProxyURL(
       protocol,
       server,
       port: String(port),
-      username: parsedURL.username ? decodeURIComponent(parsedURL.username) : '',
-      password: parsedURL.password ? decodeURIComponent(parsedURL.password) : '',
+      username: parsedURL.username ? safeDecode(parsedURL.username) : '',
+      password: parsedURL.password ? safeDecode(parsedURL.password) : '',
     }
   }
 
@@ -202,7 +215,7 @@ export function parseDirectProxyURL(
       throw new Error('单行代理文本格式无效')
     }
     const server = parsedURL.hostname.replace(/^\[(.*)\]$/, '$1').trim()
-    const port = Number(parsedURL.port)
+    const port = parsedURL.port ? Number(parsedURL.port) : (defaultPortFor(defaultProtocol) ?? NaN)
     if (!server || !Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error('代理地址缺少有效主机名或端口')
     }
@@ -211,8 +224,8 @@ export function parseDirectProxyURL(
       protocol: defaultProtocol,
       server,
       port: String(port),
-      username: parsedURL.username ? decodeURIComponent(parsedURL.username) : '',
-      password: parsedURL.password ? decodeURIComponent(parsedURL.password) : '',
+      username: parsedURL.username ? safeDecode(parsedURL.username) : '',
+      password: parsedURL.password ? safeDecode(parsedURL.password) : '',
     }
   }
 
@@ -292,8 +305,10 @@ export function buildDirectImportCandidate(form: DirectImportForm): ImportCandid
     throw new Error('请输入有效的代理地址')
   }
 
-  const normalizedConfig = normalizeDirectProxyConfig(parsedURL.toString()).replace(/\/$/, '')
   const normalizedServer = parsedURL.hostname.replace(/^\[(.*)\]$/, '$1')
+  const normalizedConfig = normalizeDirectProxyConfig(
+    `${form.protocol}://${auth}${formatDirectProxyHost(normalizedServer)}:${port}`,
+  ).replace(/\/$/, '')
 
   return {
     proxyName: resolveDirectProxyName(form.proxyName, form.protocol, normalizedServer, port, 0, ''),

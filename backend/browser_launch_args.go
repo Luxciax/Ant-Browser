@@ -24,6 +24,8 @@ var browserLaunchArgPolicy = LaunchArgPolicy{
 		"--renderer-cmd-prefix",
 		"--utility-cmd-prefix",
 		"--gpu-launcher",
+		"--ppapi-plugin-launcher",
+		"--nacl-loader-cmd-prefix",
 		"--browser-subprocess-path",
 		"--remote-allow-origins",
 	},
@@ -31,6 +33,9 @@ var browserLaunchArgPolicy = LaunchArgPolicy{
 		"--remote-debugging-pipe",
 		"--no-sandbox",
 		"--disable-sandbox",
+		"--disable-gpu-sandbox",
+		"--disable-setuid-sandbox",
+		"--disable-web-security",
 		"--single-process",
 		"--restore-last-session",
 		"--no-proxy-server",
@@ -96,13 +101,27 @@ func (p LaunchArgPolicy) matchDenied(arg string) (string, bool, bool) {
 	return "", false, false
 }
 
+func stripLaunchArgPrefix(value string) (string, bool) {
+	v := strings.TrimSpace(value)
+	switch {
+	case strings.HasPrefix(v, "--"):
+		return v[2:], true
+	case strings.HasPrefix(v, "-"):
+		return v[1:], true
+	case strings.HasPrefix(v, "/"):
+		return v[1:], true
+	default:
+		return v, false
+	}
+}
+
 func launchArgNameMatches(arg string, name string) bool {
-	arg = strings.TrimSpace(arg)
-	name = strings.TrimSpace(name)
-	if arg == "" || name == "" {
+	argBody, hasArgPrefix := stripLaunchArgPrefix(arg)
+	nameBody, _ := stripLaunchArgPrefix(name)
+	if !hasArgPrefix || argBody == "" || nameBody == "" {
 		return false
 	}
-	return strings.EqualFold(arg, name) || strings.HasPrefix(strings.ToLower(arg), strings.ToLower(name)+"=")
+	return strings.EqualFold(argBody, nameBody) || strings.HasPrefix(strings.ToLower(argBody), strings.ToLower(nameBody)+"=")
 }
 
 func logManagedLaunchArgOverrides(log *logger.Logger, profileId string, source string, managedArgs []string) {

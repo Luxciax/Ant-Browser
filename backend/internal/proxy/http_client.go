@@ -96,16 +96,16 @@ func buildProxyHTTPClientContext(
 			if !ok {
 				return nil, fmt.Errorf("SOCKS5 dialer 不支持 ContextDialer")
 			}
-			return &http.Client{Transport: &http.Transport{DialContext: contextDialer.DialContext}, Timeout: timeout}, nil
+			return &http.Client{Transport: &http.Transport{DialContext: contextDialer.DialContext, DisableKeepAlives: true, IdleConnTimeout: 15 * time.Second}, Timeout: timeout}, nil
 		}
 		if strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
 			proxyURL, err := url.Parse(src)
 			if err != nil {
 				return nil, fmt.Errorf("代理地址解析失败: %w", err)
 			}
-			return &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}, Timeout: timeout}, nil
+			return &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL), DisableKeepAlives: true, IdleConnTimeout: 15 * time.Second}, Timeout: timeout}, nil
 		}
-		return &http.Client{Timeout: timeout}, nil
+		return &http.Client{Transport: &http.Transport{DisableKeepAlives: true, IdleConnTimeout: 15 * time.Second}, Timeout: timeout}, nil
 	}
 
 	switch resolution.Kernel {
@@ -155,7 +155,7 @@ func buildHTTPProxyClient(proxyAddr string, timeout time.Duration) (*http.Client
 	if err != nil {
 		return nil, fmt.Errorf("HTTP 代理地址解析失败: %w", err)
 	}
-	transport := &http.Transport{Proxy: http.ProxyURL(proxyURL)}
+	transport := &http.Transport{Proxy: http.ProxyURL(proxyURL), DisableKeepAlives: true, IdleConnTimeout: 15 * time.Second}
 	return &http.Client{Transport: transport, Timeout: timeout}, nil
 }
 
@@ -168,6 +168,6 @@ func buildSocks5HTTPClient(socks5Host string, timeout time.Duration) (*http.Clie
 	if !ok {
 		return nil, fmt.Errorf("SOCKS5 dialer 不支持 ContextDialer")
 	}
-	transport := &http.Transport{DialContext: contextDialer.DialContext}
+	transport := &http.Transport{DialContext: contextDialer.DialContext, DisableKeepAlives: true, IdleConnTimeout: 15 * time.Second}
 	return &http.Client{Transport: transport, Timeout: timeout}, nil
 }
